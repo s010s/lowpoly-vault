@@ -8,6 +8,11 @@ try {
   // The linked preview already uses the approved gallery composition. Keep it
   // usable while code, CSS or catalog is delayed; swap only when ready.
   // The module has no DOM side effects until mountGallery is called below.
+  // Wide layouts open 3D automatically. Overlap its download with the catalog
+  // while allowing the native preview to become interactive independently.
+  if(matchMedia('(min-width:761px)').matches){
+    void import('./detail-renderer.js').catch(()=>{ /* Selection handles a failed renderer. */ });
+  }
   const [{mountGallery}]=await Promise.all([import('./main.js'),loadGalleryCatalog()]);
   const fragment=document.createElement('template');fragment.innerHTML=shell;
   document.dispatchEvent?.(new Event('gallery-mount'));

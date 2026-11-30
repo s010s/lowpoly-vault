@@ -35,7 +35,10 @@ const timers=new Map(),media=new Map(),elements=new Map();
 const schedule=(fn,delay=0)=>{timers.set(++serial,{fn,at:time+delay});return serial;};
 function advance(ms){const end=time+ms;for(let count=0;;count++){assert(count<10000,'timer loop');const next=[...timers].filter(([,t])=>t.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;time=next[1].at;timers.delete(next[0]);next[1].fn();}time=end;}
 class Element{
- set src(value){this._src=value;queueMicrotask(()=>{if(this._src===value)this.onload?.();});}
+ set src(value){
+  this._src=value;this.complete=false;
+  queueMicrotask(()=>{if(this._src===value){this.complete=true;this.naturalWidth=this.naturalHeight=512;this.currentSrc=new URL(value,siteRoot).href;this.onload?.();}});
+ }
  get src(){return this._src;}
  constructor(){this.children=[];this.events=new Map();this.dataset={};this.attributes={};this.style={setProperty(key,value){this[key]=value;},removeProperty(key){delete this[key==='transform-origin'?'transformOrigin':key];}};this.scrollTop=0;this.clientHeight=600;this.hidden=false;this.value='';this.textContent='';this.classes=new Set();this.classList={add:(...v)=>v.forEach(x=>this.classes.add(x)),remove:(...v)=>v.forEach(x=>this.classes.delete(x)),contains:v=>this.classes.has(v),toggle:(v,on)=>on?this.classes.add(v):this.classes.delete(v)};}
  addEventListener(name,fn){if(!this.events.has(name))this.events.set(name,[]);this.events.get(name).push(fn);}
@@ -47,7 +50,7 @@ class Element{
 
  remove(){if(this.parent)this.parent.children=this.parent.children.filter(el=>el!==this);}
  setAttribute(name,value){this.attributes[name]=value;}
- removeAttribute(name){delete this.attributes[name];}
+ removeAttribute(name){delete this.attributes[name];if(name==='src'){this._src=undefined;this.complete=false;this.currentSrc='';}}
  focus(){} contains(){return false;} matches(){return false;} closest(){return null;} querySelectorAll(){return [];} after(...items){this.parent?.append?.(...items);}
  set innerHTML(value){this.children=[];if(value.includes('slot-image')){this.parts=new Map(['img','strong','small','.current','.slot-image','.slot-copy'].map(key=>[key,new Element()]));}}
  get innerHTML(){return '';}
@@ -93,6 +96,7 @@ assert(source.includes('export async function mountGallery(){'),'The app must mo
 // Unwrap only the mount boundary so the existing deterministic probes can still
 // inspect its lexical state. All application event wiring remains the real code.
 source=source.replace('export async function mountGallery(){','').replace('mountIcons(document);','').replace(/\n}\s*$/,'');
+source=source.replace("import('./detail-renderer.js')", 'Promise.resolve({DetailRenderer:PreviewRenderer})');
 source=source.replace(/^import .*;$/gm,'').replace(/^if\(import\.meta\.hot\).*$/gm,'').replace(/if\(state.selected\)await choose\(/m,'if(state.selected)void choose(');
 // Execute the real UI modules in the same deterministic DOM as the entry point.
 const uiModules=await Promise.all(['ui-feedback','wheel-guides','wheel-continuity','detail-continuity'].map(async name=>(await readFile(new URL(`../${name}.js`,import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
@@ -113,10 +117,11 @@ const settleChoice=(...args)=>settle(p.choose(...args));
 const model=id=>models.find(a=>a.id===id),request=id=>network.findLast(n=>n.path===model(id).glb);
 const active=id=>{assert.equal(p.state.selected,id);assert.equal($('#detail').dataset.modelId,id);assert.equal($('#detail-poster').dataset.modelId,id);if(model(id).galleryPosters?.detail)assert.equal($('#detail-poster').src,assetURL(model(id).galleryPosters.detail));else{assert.equal($('#detail-poster').src,undefined,'Missing canonical source must not load any substitute');assert.equal($('#detail-poster').style.visibility,'hidden','Missing canonical image must remain hidden');assert(['loading','error'].includes($('#detail-poster').dataset.state),'Only pending/error states are valid without a canonical poster');}};
 const baseline=()=>{const actual=r.viewState(),wanted=r.singleState();for(const key of ['position','target','modelPosition','modelQuaternion'])actual[key].forEach((x,i)=>assert(Math.abs(x-wanted[key][i])<1e-7,key));assert.equal(actual.zoom,1);assert.equal(r.comparison,false);assert.equal(r.companion,null);assert.equal(r.cameraFrame,0);assert.equal(r.referenceFrame,0);assert.equal(r.controls.enabled,true);};
-const first=p.state.selected;await request(first).resolve();await settle((async()=>{const until=Date.now()+15000;while($('#detail').dataset.state==='loading'&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,1));})());assert.equal($('#detail').dataset.state,'ready');baseline();
+const first=p.state.selected;await Promise.resolve();await request(first).resolve();await settle((async()=>{const until=Date.now()+15000;while($('#detail').dataset.state==='loading'&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,1));})());assert.equal($('#detail').dataset.state,'ready');baseline();
 $('#wheel').scrollTop=0;p.renderWheel();await settleChoice(first,{center:true});advance(600);assert.equal($('#wheel').scrollTop,p.state.results.findIndex(asset=>asset.id===first)*128);assert.equal(p.settler.state,'idle');
 checks.push('Non-reduced-motion desktop activation completes its centering RAF after collection visibility is synchronized');
 // Inspect each transient handoff boundary, instead of only its ready endpoint.
+$('#detail-poster').complete=false;
 const handoff=p.choose(first);const handoffPoster=$('#detail-poster');let decodeHandoff;handoffPoster.decode=()=>new Promise(resolve=>decodeHandoff=resolve);await new Promise(resolve=>setImmediate(resolve));assert.equal(r.detail.model,null);assert.equal(handoffPoster.style.visibility,'hidden');decodeHandoff();await new Promise(resolve=>setImmediate(resolve));assert.equal(handoffPoster.style.visibility,'visible');assert.equal(handoffPoster.classList.contains('ready'),false);assert.equal(r.detail.model,null);advance(16);assert.equal(r.detail.model,null);advance(16);await new Promise(resolve=>setImmediate(resolve));assert(r.detail.model);assert.equal(r.controls.enabled,false);assert.equal(handoffPoster.classList.contains('ready'),false);advance(16);assert.equal(handoffPoster.classList.contains('ready'),false);advance(16);await handoff;assert.equal(handoffPoster.classList.contains('ready'),true);baseline();
 checks.push('Cached handoff exposes selected decoded poster, waits its presentation, renders matching mesh, then waits two frame boundaries before crossfade/interaction');
 const oldPoster=$('#detail-poster');oldPoster.style.visibility='visible';r.rotate(173,72);r.zoom(.35);r.detail.camera.zoom=2;
@@ -136,7 +141,10 @@ checks.push('A stale request error cannot overwrite the newest cached asset stat
 const D='fern-cluster';const failed=p.choose(D);request(D).reject(new Error('current network failure'));await settle(failed);active(D);assert.equal($('#detail').dataset.state,'fallback');assert.equal(r.detail.model,null);assert.equal(r.renderer.domElement.style.visibility,'visible');assert.equal($('#retry').hidden,false);const failedPoster=$('#detail-poster');failedPoster.onerror();assert.equal(failedPoster.dataset.source,'unavailable');assert.equal(failedPoster.style.visibility,'hidden');
 const retry=p.choose(D,{push:false});await request(D).resolve();await settle(retry);baseline();active(D);assert.equal($('#detail').dataset.state,'ready');
 checks.push('Current failure keeps only the selected asset fallback, image fallback is ID-scoped, and Retry starts from a clean baseline');
-await settleChoice(C);assert.equal(r.compare(true),null,'Unknown-unit current Cycad must not compare');
+await settleChoice(C);
+const knownMetric=r.detail.metric;
+r.detail.metric={available:false};assert.equal(r.compare(true),null,'A model with unknown units must not compare');
+r.detail.metric=knownMetric;
 // A deliberately meter-authored box exercises Compare cancellation without relabeling catalog geometry.
 const metricAsset={id:'test-meter-selection-box',units:'meters',dimensions:[.12,.08,.1]};
 const metricRoot=new THREE.Mesh(new THREE.BoxGeometry(...metricAsset.dimensions),new THREE.MeshBasicMaterial());

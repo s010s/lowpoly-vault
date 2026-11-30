@@ -1,3 +1,4 @@
+import {assetURL} from './urls.js';
 import { LIQUID, ease, sampleLiquid, makeGeometry, renderLiquidSample } from './liquid-core.js';
 const FIELD_FPS=30,CACHE_LIMIT=4;
 const layers=new Map();
@@ -11,6 +12,16 @@ function getLayer(spec){
  const layer={geometry,surface,context,pixels,key:null,renders:0};layers.set(key,layer);
  while(layers.size>CACHE_LIMIT)layers.delete(layers.keys().next().value);
  return layer;
+}
+export async function loadHoverPoints(spec,signal){
+ const hash=spec.hoverPointsHash;
+ if(!/^[a-f0-9]{64}$/.test(hash))throw new Error('Invalid hover outline.');
+ const response=await fetch(assetURL('assets/gallery-hover/'+hash+'.json'),{signal});
+ if(!response.ok)throw new Error('Hover outline unavailable.');
+ const points=await response.json();
+ if(!Array.isArray(points)||points.length<3||!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw new Error('Invalid hover outline.');
+ signal.throwIfAborted();
+ spec.floorPoints=points;
 }
 export const liquidRuntime={FIELD_FPS,CACHE_LIMIT,cacheSize:()=>layers.size,clearCache:()=>layers.clear()};
 export class HoverTurntableLiquid {

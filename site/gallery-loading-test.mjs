@@ -1,5 +1,6 @@
 /** Current data contract, without replaying historical model QA. */
 import {Vector3} from 'three';
+import {PreviewRenderer} from './gallery/renderer.js';
 import {metricReferenceSpec} from './viewer.js';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -33,3 +34,32 @@ try{
  let resolve;const old=browser.loadGalleryCatalog({fetchImpl:()=>new Promise(done=>resolve=done)});await browser.loadGalleryCatalog({fetchImpl});const latest=browser.catalog;resolve({ok:true,json:async()=>structuredClone(display)});await assert.rejects(old,{name:'AbortError'});assert.equal(browser.catalog,latest);
 }finally{globalThis.document=previousDocument;globalThis.location=previousLocation;}
 console.log(`PASS gallery loading: ${display.total} models preserve every display/camera/source field, one payload, exact facets, immutable input, malformed/failed/aborted/stale loads remain atomic`);
+
+// A click on a loading hover takes over its transfer. Moving away without a
+// replacement consumer cancels the underlying network and parse work.
+const renderer=Object.create(PreviewRenderer.prototype);
+renderer.pending=new Map();
+const transfers=[];
+renderer.loadResource=(asset,signal)=>new Promise((resolve,reject)=>{
+ transfers.push({asset,signal,resolve});
+ signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+});
+const hover=new AbortController(),selection=new AbortController();
+const hovered=renderer.resource(display.assets[0],hover.signal);
+hover.abort();
+const selected=renderer.resource(display.assets[0],selection.signal,'high');
+await assert.rejects(hovered,{name:'AbortError'});
+assert.equal(transfers.length,1);
+assert.equal(transfers[0].signal.aborted,false);
+transfers[0].resolve('selected model');
+assert.equal(await selected,'selected model');
+const first=new AbortController(),last=new AbortController();
+const replaced=renderer.resource(display.assets[0],first.signal);
+first.abort();
+const latest=renderer.resource(display.assets[1],last.signal,'high');
+await assert.rejects(replaced,{name:'AbortError'});
+assert.equal(transfers[1].signal.aborted,true);
+transfers[2].resolve('last model');
+assert.equal(await latest,'last model');
+assert.equal(renderer.pending.size,0);
+console.log('PASS hovered GLB handoff, cancellation and final selection priority');

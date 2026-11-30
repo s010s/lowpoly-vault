@@ -1,7 +1,7 @@
 import {releaseCatalogPath} from '../release-catalog-path.js';
 /** Build-time presentation resolution. Provenance remains in the full manifest;
  * the browser receives the exact display fields after these source-bound checks. */
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {resolveGalleryPoster} from './wheel-presentations.js';
@@ -48,5 +48,21 @@ export async function writeGalleryCatalog(manifest,out,{root=process.cwd()}={}){
  const body=JSON.stringify(result)+'\n';
  await writeFile(resolve(out,'assets/gallery.json'),body);
  const pinned=releaseCatalogPath('gallery',process.env.VITE_RELEASE_CATALOG_TOKEN||'');
- if(pinned!=='assets/gallery.json')await writeFile(resolve(out,pinned),body);return result;
+ if(pinned!=='assets/gallery.json')await writeFile(resolve(out,pinned),body);
+
+ // Only a hovered wheel uses the sampled floor outline. Keep exact coordinates
+ // and bind the sidecar URL to its bytes, including across rolling releases.
+ await mkdir(resolve(out,'assets/gallery-hover'),{recursive:true});
+ const assets=[];
+ for(const asset of result.assets){
+  if(!asset.wheelSpec?.floorPoints){assets.push(asset);continue;}
+  const {floorPoints,...wheelSpec}=asset.wheelSpec;
+  const points=JSON.stringify(floorPoints);
+  const digest=createHash('sha256').update(points).digest('hex');
+  await writeFile(resolve(out,'assets/gallery-hover',digest+'.json'),points);
+  assets.push({...asset,wheelSpec:{...wheelSpec,hoverPointsHash:digest}});
+ }
+ const browsePath=releaseCatalogPath('gallery-browse',process.env.VITE_RELEASE_CATALOG_TOKEN||'');
+ await writeFile(resolve(out,browsePath),JSON.stringify({...result,assets})+'\n');
+ return result;
 }

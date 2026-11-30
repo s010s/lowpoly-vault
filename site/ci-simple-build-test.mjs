@@ -5,6 +5,7 @@ import {mkdtemp,mkdir,writeFile,readFile,rm,symlink,copyFile,stat} from 'node:fs
 import {tmpdir} from 'node:os';
 import {resolve,join,dirname} from 'node:path';
 import {buildSimple,copyPublicMember} from './ci-build-simple.mjs';
+import {releaseCatalogPath} from './release-catalog-path.js';
 import {testsFor} from './ci-code-tests.mjs';
 function makeSyntheticGlb(materials){
  let j=Buffer.from(JSON.stringify({asset:{version:'2.0'},materials}),'utf8');
@@ -29,7 +30,7 @@ try{
  await put('assets/manifest.json',JSON.stringify({...original,publication:{},assets:[a]}));
  await put(a.glb,validGlbA);
  for(const path of [a.blend,a.preview])await put(path,'nonempty fixture; model QA is deliberately not repeated');
- const resources={posters:{[a.id]:{source_glb_sha256:a.sha256.glb,wheel:`gallery/${a.id}/wheel.png`,detail:`gallery/${a.id}/detail.png`}}};
+ const resources={posters:{[a.id]:{wheelSpec:a.wheelSpec,source_glb_sha256:a.sha256.glb,wheel:`gallery/${a.id}/wheel.png`,detail:`gallery/${a.id}/detail.png`}}};
  await put('site/public/gallery/resources.json',JSON.stringify(resources));for(const p of ['wheel','detail'])await put(`site/public/gallery/${a.id}/${p}.png`,'image fixture');
  for(const stale of ['site/public/gallery/posters/stale-old.png','site/public/wheel-presentations/stale-old.png','site/public/detail-presentations/stale-old.png'])await put(stale,'stale unused poster');
  await put('site/public/gallery/scale-reference/hand.glb','scale ref glb');
@@ -87,6 +88,16 @@ try{
  const gallery=JSON.parse(await readFile('dist/assets/gallery.json'));
  assert.equal(gallery.assets[0].downloads.bundle,undefined);
  assert.equal(gallery.assets[0].preview,`gallery/${a.id}/detail.png`);
+ const browsePath=releaseCatalogPath('gallery-browse',process.env.VITE_RELEASE_CATALOG_TOKEN||'');
+ assert((await readFile('dist/models/index.html','utf8')).includes('data-gallery-catalog="'+browsePath+'"'));
+ const browse=JSON.parse(await readFile('dist/'+browsePath));
+ const spec=browse.assets[0].wheelSpec;
+ assert.equal(spec.floorPoints,undefined);
+ const outline=await readFile('dist/assets/gallery-hover/'+spec.hoverPointsHash+'.json');
+ assert.equal(createHash('sha256').update(outline).digest('hex'),spec.hoverPointsHash);
+ delete spec.hoverPointsHash;
+ spec.floorPoints=JSON.parse(outline);
+ assert.deepEqual(browse,gallery,'Hover restores the exact approved catalog');
  const catalogDetail=JSON.parse(await readFile(`dist/assets/catalog/details/${a.id}.json`));
  assert.equal(catalogDetail.preview,`gallery/${a.id}/detail.png`);
  await writeFile('vite.config.js','invalid JavaScript syntax !');await assert.rejects(buildSimple(),/Vite failed/);

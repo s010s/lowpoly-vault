@@ -20,16 +20,20 @@
   }
   // Opt in only when this independent script runs: no-JS native links and
   // posters remain visible. Match the enhanced queue's decode-before-reveal gate.
+  const generations=new WeakMap();
   for(const row of rows){
     const thumbnail=row.querySelector('.slot-image img');
     thumbnail.dataset.thumbnailState='pending';thumbnail.decoding='async';
-    const fail=()=>{thumbnail.dataset.thumbnailState='error';};
+    const fail=()=>{if(thumbnail.hasAttribute('src'))thumbnail.dataset.thumbnailState='error';};
     const loaded=()=>{
       if(thumbnail.dataset.thumbnailState!=='pending')return;
       thumbnail.dataset.thumbnailState='decoding';
-      try{Promise.resolve(thumbnail.decode?.()).then(()=>{if(thumbnail.dataset.thumbnailState==='decoding'){thumbnail.dataset.thumbnailState='ready';revealDecodedThumbnail(thumbnail);}},fail);}catch{fail();}
+      const generation=generations.get(thumbnail);
+      try{Promise.resolve(thumbnail.decode?.()).then(()=>{
+        if(generation===generations.get(thumbnail)&&thumbnail.dataset.thumbnailState==='decoding'){thumbnail.dataset.thumbnailState='ready';revealDecodedThumbnail(thumbnail);}
+      },()=>{if(generation===generations.get(thumbnail))fail();});}catch{fail();}
     };
-    thumbnail.addEventListener('load',loaded,{once:true});thumbnail.addEventListener('error',fail,{once:true});
+    thumbnail.addEventListener('load',loaded);thumbnail.addEventListener('error',fail);
     if(thumbnail.hasAttribute('src')&&thumbnail.complete){if(thumbnail.naturalWidth>0)loaded();else fail();}
   }
   const url=new URL(location.href),requested=url.searchParams.get('model');
@@ -42,7 +46,9 @@
   const back=root.querySelector('#mobile-back');
   url.searchParams.delete('model');back.href=url.pathname+url.search;back.hidden=!mobileDetail;
   const setText=(id,value)=>{const node=root.querySelector('#'+id);if(node&&value!==undefined)node.textContent=value;};
-  for(const row of rows)row.dataset.selected=String(row===selected);
+  const previous=rows.find(row=>row.dataset.selected==='true');
+  if(previous&&previous!==selected)previous.dataset.selected='false';
+  selected.dataset.selected='true';
   selected.setAttribute('aria-current','true');
   const image=root.querySelector('#detail-poster');
   image.src=selected.dataset.poster;image.alt=selected.getAttribute('aria-label');
@@ -52,16 +58,38 @@
   for(const id of ['download','blend','info'])root.querySelector('#'+id).href=selected.dataset[id];
   // Native lazy loading fetches rows far outside the clipped wheel. Until the
   // full app mounts, observe this actual scrolling viewport with zero overscan.
-  const observer=new IntersectionObserver(entries=>{
-    for(const entry of entries){const thumbnail=entry.target;
-      if(entry.isIntersecting&&!thumbnail.hasAttribute('src'))thumbnail.src=thumbnail.dataset.src;
+  const visible=new Set();
+  let scrolling=false,settleTimer=0;
+  function startVisible(){
+    scrolling=false;
+    for(const thumbnail of visible)if(!thumbnail.hasAttribute('src'))thumbnail.src=thumbnail.dataset.src;
+  }
+  function leave(thumbnail){
+    visible.delete(thumbnail);
+    if(thumbnail.hasAttribute('src')&&thumbnail.dataset.thumbnailState!=='ready'){
+      generations.set(thumbnail,(generations.get(thumbnail)||0)+1);
+      thumbnail.dataset.thumbnailState='pending';
+      thumbnail.removeAttribute('src');
     }
+  }
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+      if(isIntersecting)visible.add(target);else leave(target);
+    }
+    if(!scrolling)startVisible();
   },{root:wheel,rootMargin:'0px'});
+  let lastNearest=-1;
   const paint=()=>{
     const index=wheel.scrollTop/128,nearest=Math.max(0,Math.min(rows.length-1,Math.round(index))),reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-    for(let i=0;i<rows.length;i++){
+    if(lastNearest!==nearest){
+      if(lastNearest>=0)rows[lastNearest].dataset.nameVisible='false';
+      rows[nearest].dataset.nameVisible='true';
+      lastNearest=nearest;
+    }
+    // The center and the clipped viewport use the same fixed 128px row pitch.
+    const radius=Math.ceil((wheel.clientHeight||0)/256)+2;
+    for(let i=Math.max(0,nearest-radius);i<=Math.min(rows.length-1,nearest+radius);i++){
       const row=rows[i],distance=i-index,host=row.querySelector('.slot-image');
-      row.dataset.nameVisible=String(i===nearest);
       host.style.transform=reduced?'none':`translateX(0px) scale(${.58+.42*Math.exp(-.65*distance*distance)})`;
       host.style.opacity=String(reduced?1:Math.max(.55,1-.1*Math.abs(distance)));
     }
@@ -70,8 +98,10 @@
   root.dataset.startupInitialized='true';paint();
   const observe=()=>{if(!mobileDetail)for(const row of rows)observer.observe(row.querySelector('.slot-image img'));};observe();
   // Detached roots must not keep observing the entire native catalog.
-  document.addEventListener('gallery-restore',observe,{once:true});
-  document.addEventListener('gallery-mount',()=>observer.disconnect(),{once:true});
+  const resize=typeof ResizeObserver==='function'?new ResizeObserver(paint):null;
+  resize?.observe(wheel);
+  document.addEventListener('gallery-restore',()=>{observe();resize?.observe(wheel);},{once:true});
+  document.addEventListener('gallery-mount',()=>{observer.disconnect();resize?.disconnect();clearTimeout(settleTimer);scrolling=false;for(const thumbnail of visible)leave(thumbnail);},{once:true});
   let frame=0;
-  wheel.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint();});},{passive:true});
+  wheel.addEventListener('scroll',()=>{scrolling=true;clearTimeout(settleTimer);settleTimer=setTimeout(startVisible,120);if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint();});},{passive:true});
 })();
