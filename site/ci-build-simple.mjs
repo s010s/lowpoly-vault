@@ -86,7 +86,7 @@ export async function buildSimple(){
  await writeGalleryCatalog(manifest,'dist');
  for(const path of ['LICENSE','THIRD_PARTY_NOTICES.md'])await cp(path,resolve('dist',path));
  await cp('LICENSES','dist/LICENSES',{recursive:true});
- await writeStaticRoutes(manifest,'dist');
+ await writeStaticRoutes(manifest,'dist',{galleryCatalogPath:releaseCatalogPath('gallery-browse',process.env.VITE_RELEASE_CATALOG_TOKEN||'')});
  // Small output check: required model files and generated download/HTML paths exist.
  for(const a of manifest.assets)for(const path of [a.glb,a.blend,a.preview,a.downloads.credits,`models/${a.id}/index.html`,`zh-CN/models/${a.id}/index.html`])assert((await stat(resolve('dist',path))).size>0,'Missing built member '+path);
  for(const model of delivery.models)for(const file of Object.values(model.files)){const path=file.path.replace(/^site\/public\//,'');assert((await stat(resolve('dist',path))).size>0,'Missing built delivery '+path);}

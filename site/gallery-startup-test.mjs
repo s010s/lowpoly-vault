@@ -34,21 +34,23 @@ assert.equal(vm.runInContext('typeof mountGallery',imported),'function');
 const icons=await readFile(new URL('./gallery/icons.js',import.meta.url),'utf8');
 vm.runInContext(icons.replace(/^export /gm,''),vm.createContext({document:trap}));
 
-const bootstrap=(await readFile(new URL('./gallery/bootstrap.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace("import('./main.js')",'importApp()');
+const bootstrap=(await readFile(new URL('./gallery/bootstrap.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace("import('./main.js')",'importApp()').replace("import('./detail-renderer.js')",'importRenderer()');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const tick=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
-function fixture(){
+function fixture({wide=false}={}){
  const app=deferred(),catalog=deferred(),firstFrame=deferred(),original=[{id:'legacy'},{id:'static-route-content'}],events=[];
  const classes=new Set(),body={childNodes:[...original],dataset:{staticRoute:'models'},classList:{add:v=>classes.add(v),remove:v=>classes.delete(v)},replaceChildren(...nodes){this.childNodes=nodes;events.push(nodes[0]?.id==='legacy'?'restore':'swap');}};
  const article={removeAttribute(){},append(node){events.push('status');this.status=node.textContent;}};
  const document={body,documentElement:{dataset:{theme:'dark'},lang:'zh-CN'},head:{append(){}},querySelector:()=>article,createElement:tag=>({content:{cloneNode:()=>({id:'gallery-shell'})},remove(){},setAttribute(){},textContent:''})};
- const context=vm.createContext({document,shell:'<main>approved shell</main>',loadGalleryCatalog:()=>catalog.promise,importApp:()=>app.promise,console:{error(){events.push('expected-error');}}});
+ const rendererRequests=[];
+ const context=vm.createContext({document,matchMedia:()=>({matches:wide}),importRenderer:()=>{rendererRequests.push('renderer');return Promise.resolve();},shell:'<main>approved shell</main>',loadGalleryCatalog:()=>catalog.promise,importApp:()=>app.promise,console:{error(){events.push('expected-error');}}});
  const run=vm.runInContext('(async()=>{'+bootstrap+'})()',context);
  const mountGallery=()=>{events.push('mount');assert.equal(body.dataset.gallery,'approved-v55');assert(!classes.has('gallery-loading'),'Mount measures visible geometry');return firstFrame.promise;};
- return {app,catalog,firstFrame,original,body,events,document,article,run,mountGallery};
+ return {rendererRequests,app,catalog,firstFrame,original,body,events,document,article,run,mountGallery};
 }
 for(const first of ['app','catalog']){
- const f=fixture();await tick();assert.deepEqual(f.events,[]);assert.deepEqual(f.body.childNodes,f.original);
+ const wide=first==='catalog';
+ const f=fixture({wide});await tick();assert.equal(f.rendererRequests.length,wide?1:0,'Only automatic desktop 3D starts with the catalog');assert.deepEqual(f.events,[]);assert.deepEqual(f.body.childNodes,f.original);
  f[first].resolve(first==='app'?{mountGallery:f.mountGallery}:{});await tick();assert.deepEqual(f.events,[],'One ready dependency cannot remove useful SSG');
  f[first==='app'?'catalog':'app'].resolve(first==='app'?{}:{mountGallery:f.mountGallery});await tick();
  assert.deepEqual(f.events,['swap','mount'],'All prerequisites are ready before synchronous body swap/mount');

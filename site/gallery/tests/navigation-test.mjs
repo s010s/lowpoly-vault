@@ -14,8 +14,8 @@ state.selected='fern-cluster';vm.runInContext('pushHistory()',context);assert.eq
 context.restoringHistory=true;const count=states.length;vm.runInContext('saveCurrentHistory();pushHistory()',context);assert.equal(states.length,count,'History traversal must not rewrite the entry it is restoring');
 context.restoringHistory=false;state.view='collection';state.mobileOpen=false;vm.runInContext('pushHistory()',context);assert.equal(history.state.detailDepth,0);assert.equal(new URL(states.at(-1).url).searchParams.get('q'),'plants');assert.equal(new URL(states.at(-1).url).searchParams.has('model'),false);
 history.state=null;state.view='detail';vm.runInContext('pushHistory()',context);assert.equal(history.state.detailDepth,0,'A direct link never claims an external entry as its Collection');
-const hidden=vm.createContext({wheel:{clientHeight:0},measuredPad:222,slots:new Proxy({}, {get(){throw Error('Hidden geometry must not touch the mounted rows');}})});
-vm.runInContext(main.match(/^function measure\(\).*$/m)[0]+';result=measure();',hidden);assert.equal(hidden.result,222);
+const hidden=vm.createContext({state:{results:[]},wheel:{clientHeight:0},measuredPad:222,slots:new Proxy({}, {get(){throw Error('Hidden geometry must not touch the mounted rows');}})});
+vm.runInContext(main.slice(main.indexOf('function measure(){'),main.indexOf('const hover=new HoverIntent'))+';result=measure();',hidden);assert.equal(hidden.result,222);
 const render=main.slice(main.indexOf('function renderWheel(){'),main.indexOf('const settler=new WheelSettler'));
 vm.runInContext(render+';renderWheel();',hidden);
 console.log('Gallery navigation: distinct URLs, owned history depth, restoration guard, filters and hidden geometry passed.');

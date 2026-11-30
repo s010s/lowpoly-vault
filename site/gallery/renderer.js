@@ -114,6 +114,42 @@ export class PreviewRenderer {
   return {scene,camera,key,floor,grid,contact,shadowViewport,target:new THREE.Vector3(),model:null,asset:null,scale:1};
  }
  async resource(asset,signal,priority='auto'){
+  signal?.throwIfAborted();
+  const key=JSON.stringify([asset.id,asset.glb,asset.sha256?.glb]);
+  let transfer=this.pending.get(key);
+  if(!transfer){
+   const controller=new AbortController();
+   transfer={controller,users:0};
+   this.pending.set(key,transfer);
+   transfer.promise=this.loadResource(asset,controller.signal,priority).finally(()=>{
+    if(this.pending.get(key)===transfer)this.pending.delete(key);
+   });
+  }
+  ++transfer.users;
+  return new Promise((resolve,reject)=>{
+   let attached=true;
+   const detach=()=>{
+    if(!attached)return;
+    attached=false;
+    signal?.removeEventListener('abort',abort);
+    --transfer.users;
+   };
+   const abort=()=>{
+    detach();
+    reject(signal.reason);
+    // Selection can take ownership of the same hovered GLB in this event.
+    queueMicrotask(()=>{
+     if(transfer.users===0&&this.pending.get(key)===transfer){
+      this.pending.delete(key);
+      transfer.controller.abort();
+     }
+    });
+   };
+   signal?.addEventListener('abort',abort,{once:true});
+   transfer.promise.then(value=>{detach();resolve(value);},error=>{detach();reject(error);});
+  });
+ }
+ async loadResource(asset,signal,priority){
   const expected=asset.sha256?.glb,sourceURL=new URL(assetURL(asset.glb)).href;
   const failure=(code,message)=>Object.assign(new Error(message),{code});
   if(!/^[a-f0-9]{64}$/.test(expected||''))throw failure('MODEL_IDENTITY_MISSING','This model has no valid expected version digest');

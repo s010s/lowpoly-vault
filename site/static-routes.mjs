@@ -124,7 +124,7 @@ function renderHomeCategoriesStatic(assets, lang, base) {
   }).join('');
 }
 
-export async function writeStaticRoutes(manifest, outDir, { base = process.env.SITE_BASE || '/', origin = process.env.SITE_ORIGIN || 'https://s010s.github.io', catalogData = CATALOG_DATA } = {}) {
+export async function writeStaticRoutes(manifest, outDir, { base = process.env.SITE_BASE || '/', origin = process.env.SITE_ORIGIN || 'https://s010s.github.io', catalogData = CATALOG_DATA, galleryCatalogPath } = {}) {
   const curation = createCuration(catalogData), { catalogMembership } = curation;
   base = normalizeSiteBase(base);
   origin = new URL(origin).origin;
@@ -150,6 +150,9 @@ export async function writeStaticRoutes(manifest, outDir, { base = process.env.S
       lang: route.lang, review, asset, base,
     });
     if (route.type === 'home') html = html.replace('</head>', homeStartup + '</head>');
+    if (route.type === 'models' && galleryCatalogPath) {
+      html = html.replace('</head>', `<link rel="preload" as="fetch" crossorigin href="${escape(base + galleryCatalogPath)}" data-gallery-catalog="${escape(galleryCatalogPath)}"></head>`);
+    }
     if (route.type === 'models') html = html.replace('<html lang="' + route.lang + '">', '<html lang="' + route.lang + '" data-application="gallery">').replace('</head>', galleryStartup.style + '</head>');
     html = html.replace(/<body\b([^>]*)>/, `<body$1 data-static-route="${route.type}"${review ? ' data-review-only="true"' : ''} data-site-base="${escape(base)}">`);
     html = html.replace(/(<a\b[^>]*?)href=["'][^"']*["']([^>]*data-route=["'](home|catalog|models|about|notices)["'][^>]*>)/g, (_, start, rest, type) => `${start}href="${routeHref({ type, lang: route.lang }, base)}"${rest}`);
