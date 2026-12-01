@@ -1,3 +1,4 @@
+import { museumEditionHref } from './museum-edition-links.js';
 import { releaseCatalogPath } from './release-catalog-path.js';
 import { downloadModelZip } from './client-zip.js';
 import { CatalogStore } from './catalog.js';
@@ -432,9 +433,10 @@ function renderDetailInfo(asset) {
   const secondaryMarkup = (blendFile || zipMarkup)
     ? `<div class="detail-dl-secondary-row">${blendFile ? `<a href="${esc(path(blendFile))}" download class="detail-dl-secondary" data-dl-track="blend"><span>${esc(t('blend'))}${blendSizeText ? `<small>${esc(blendSizeText)}</small>` : ''}</span><span class="arrow-down" aria-hidden="true">↓</span></a>` : ''}${zipMarkup}</div>`
     : '';
+  const edition = museumEditionHref(asset.id, lang, import.meta.env.BASE_URL);
   $('#detail-downloads').innerHTML =
     (glbFile ? `<a href="${esc(path(glbFile))}" download class="detail-dl-primary" data-dl-track="glb"><span>${esc(t('glb'))}</span><span class="arrow-down" aria-hidden="true">↓</span></a>` : '') +
-    secondaryMarkup;
+    secondaryMarkup + (edition ? `<a class="detail-dl-secondary" href="${esc(edition)}">${lang === 'zh' ? '博物馆动画版' : 'Museum animation edition'}</a>` : '');
 
   const zipBtn = $('#detail-download-zip');
   if (zipBtn) {

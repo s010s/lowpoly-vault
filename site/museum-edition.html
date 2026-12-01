@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>{{name}} · {{edition}} | Lowpoly Vault</title>
+  <link rel="stylesheet" href="./museum-edition.css">
+  <script type="module" src="./museum-edition-view.js"></script>
+</head>
+<body>
+  <main>
+    <nav><a href="{{original}}">← {{originalLabel}}</a><a href="{{alternate}}" hreflang="{{alternateLang}}">{{alternateLabel}}</a></nav>
+    <h1>{{name}}</h1>
+    <p class="subtitle">{{edition}}</p>
+    <div id="stage" data-sha256="{{sha256}}" data-bytes="{{bytes}}" data-state="poster">
+      <img id="poster" src="{{poster}}" alt="{{name}}">
+      <button id="start" type="button" hidden>{{loadLabel}}</button>
+    </div>
+    <div class="actions">
+      <button id="play" type="button" hidden>{{playLabel}}</button>
+      <a id="download" href="{{glb}}" download="{{id}}-museum.glb">{{downloadLabel}} · {{size}}</a>
+      <a href="{{credits}}" download>{{creditsLabel}}</a>
+    </div>
+    <p role="status" id="status"></p>
+    <p>{{description}} <a href="{{source}}">{{museumName}}</a> · Leon Made This / s010s · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+  </main>
+</body>
+</html>

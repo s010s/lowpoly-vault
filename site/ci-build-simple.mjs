@@ -12,6 +12,7 @@ import {writeCatalog} from './catalog-build.mjs';
 import {releaseCatalogPath} from './release-catalog-path.js';
 import {writeGalleryCatalog} from './gallery/catalog-build.mjs';
 import {writeStaticRoutes} from './static-routes.mjs';
+import {deliverMuseumEditions} from './deliver-museum-editions.mjs';
 export async function copyPublicMember(root,out,path){
  assert(typeof path==='string'&&!/[\\\u0000-\u001f?#%]/.test(path)&&!path.startsWith('/')&&path.split('/').every(x=>x&&x!=='.'&&x!=='..'),'Unsafe delivery path');
  const source=resolve(root,path);assert((await realpath(source)).startsWith(resolve(root)+sep),'Delivery escapes source');
@@ -86,7 +87,8 @@ export async function buildSimple(){
  await writeGalleryCatalog(manifest,'dist');
  for(const path of ['LICENSE','THIRD_PARTY_NOTICES.md'])await cp(path,resolve('dist',path));
  await cp('LICENSES','dist/LICENSES',{recursive:true});
- await writeStaticRoutes(manifest,'dist',{galleryCatalogPath:releaseCatalogPath('gallery-browse',process.env.VITE_RELEASE_CATALOG_TOKEN||'')});
+ await writeStaticRoutes(manifest,'dist',{galleryCatalogPath:releaseCatalogPath('gallery-browse',process.env.VITE_RELEASE_CATALOG_TOKEN||''),includeMuseumEditions:true});
+ await deliverMuseumEditions(manifest,'dist');
  // Small output check: required model files and generated download/HTML paths exist.
  for(const a of manifest.assets)for(const path of [a.glb,a.blend,a.preview,a.downloads.credits,`models/${a.id}/index.html`,`zh-CN/models/${a.id}/index.html`])assert((await stat(resolve('dist',path))).size>0,'Missing built member '+path);
  for(const model of delivery.models)for(const file of Object.values(model.files)){const path=file.path.replace(/^site\/public\//,'');assert((await stat(resolve('dist',path))).size>0,'Missing built delivery '+path);}
