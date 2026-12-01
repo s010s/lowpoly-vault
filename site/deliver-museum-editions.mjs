@@ -46,9 +46,16 @@ export async function deliverMuseumEditions(manifest, out, { base = process.env.
     assert(gltf.animations?.some(animation => animation.name === 'Idle') &&
       gltf.skins?.length && gltf.extensionsRequired?.includes('EXT_meshopt_compression'), 'Missing animated Meshopt model: ' + id);
     assert(![...gltf.buffers, ...gltf.images].some(resource => resource.uri), 'Edition has external dependencies: ' + id);
+    assert.match(edition.poster.sha256, /^[a-f0-9]{64}$/, 'Invalid edition poster hash: ' + id);
+    const posterPath = `assets/museum-editions/${id}/${edition.poster.sha256}.webp`;
+    const poster = await readFile(resolve(posterPath));
+    assert.equal(poster.byteLength, edition.poster.bytes, 'Edition poster size changed: ' + id);
+    assert.equal(createHash('sha256').update(poster).digest('hex'), edition.poster.sha256, 'Edition poster hash changed: ' + id);
+    assert(poster.toString('ascii', 0, 4) === 'RIFF' && poster.toString('ascii', 8, 12) === 'WEBP', 'Invalid edition poster: ' + id);
     const destination = resolve(out, glbPath);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, bytes);
+    await writeFile(resolve(out, posterPath), poster);
     const creditsPath = `assets/museum-editions/${id}/${edition.sha256}-CREDITS.txt`;
     const museumUrl = `https://leon-made-this.work/museum/en/?animal=${id}`;
     await writeFile(resolve(out, creditsPath), [
@@ -56,7 +63,8 @@ export async function deliverMuseumEditions(manifest, out, { base = process.env.
       'https://creativecommons.org/licenses/by/4.0/', 'Museum adaptation: ' + museumUrl,
       'Original Vault model: ' + edition.source, 'Original Vault GLB SHA-256: ' + edition.sourceSha256,
       'Changes: rigging, an Idle animation and surface refinements. GLB packaged with WebP textures and Meshopt.',
-      'Edition GLB SHA-256: ' + edition.sha256, '',
+      'Edition GLB SHA-256: ' + edition.sha256,
+      'Edition poster: the opening Idle pose rendered from this GLB. Poster SHA-256: ' + edition.poster.sha256, '',
     ].join('\n'));
     for (const [lang, copy] of Object.entries(strings)) {
       const alternateLang = lang === 'en' ? 'zh-CN' : 'en';
@@ -64,7 +72,7 @@ export async function deliverMuseumEditions(manifest, out, { base = process.env.
         ...copy, id, lang, alternateLang, name: asset.name[lang === 'en' ? 'en' : 'zh'],
         original: routeHref({ type: 'detail', lang, id }, base),
         alternate: museumEditionHref(id, alternateLang, base),
-        poster: base + asset.preview, glb: base + glbPath, credits: base + creditsPath,
+        poster: base + posterPath, glb: base + glbPath, credits: base + creditsPath,
         sha256: edition.sha256, bytes: edition.bytes, size: (edition.bytes / 1e6).toFixed(2) + ' MB',
         source: `https://leon-made-this.work/museum/${lang}/?animal=${id}`,
       };
