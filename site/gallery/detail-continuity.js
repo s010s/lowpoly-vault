@@ -85,6 +85,7 @@ export function createStagePoster(stage, reduced, mobile) {
     const sameSource = asset?.wheelSpec?.aspect === 1;
     canvas.className = sameSource ? 'continuity-poster continuity-same-source' : 'continuity-poster';
     canvas.dataset.modelId = id;
+    canvas.dataset.glbSha = asset?.sha256?.glb || '';
     canvas.setAttribute('aria-hidden', 'true');
     const samePose = sameSource || samePoseAsDetail(asset);
     const spec = asset?.wheelSpec;

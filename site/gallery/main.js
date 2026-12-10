@@ -787,7 +787,7 @@ async function choose(id,{push=true,openMobile=true,activateMobile=false,center=
  },selectedPoster.instant?850:480);
  try{
   if(!renderer){
-   const {DetailRenderer}=await import('./detail-renderer.js');
+   const {DesktopIdleRenderer:DetailRenderer}=await import('./desktop-idle-renderer.js');
    if(version!==selectionVersion||stage.dataset.state!=='loading')return;
    initializeRenderer(DetailRenderer);
   }
@@ -1290,7 +1290,7 @@ if(missingInitialModel){
  saveCurrentHistory();
 }
 function initializeRenderer(DetailRenderer){
- renderer=new DetailRenderer($('#detail'));
+ renderer=new DetailRenderer($('#detail'),undefined,{playIdle:true});
  renderer.wire=getStoredWireframe();
  renderer.onDirtyChange=()=>syncStageTools();
  renderer.onReferenceStateChange=(status,kind)=>{

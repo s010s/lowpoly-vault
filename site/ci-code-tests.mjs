@@ -13,6 +13,8 @@ export const ACTIVE_CODE_TESTS=Object.freeze([
  'site/ci-simple-build-test.mjs',
  'site/client-zip-test.mjs',
  'site/gallery-loading-test.mjs',
+ 'site/gallery/tests/idle-playback-test.mjs',
+ 'site/idle-release.test.mjs',
  'site/glb-material-gate-test.mjs',
  'site/home-startup-test.mjs',
  'site/unified-delivery-contract-test.mjs',

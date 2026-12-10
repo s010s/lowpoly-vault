@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import * as THREE from 'three';
-import {PreviewRenderer} from '../renderer.js';
+import {DesktopIdleRenderer} from '../desktop-idle-renderer.js';
 import {ViewTransition} from '../view-transition.js';
 import {WheelTitle} from '../wheel-title.js';
 import {HoverIntent,hoverRowAt} from '../hover-intent.js';
@@ -80,7 +80,7 @@ globalThis.fetch=async(url,{signal}={})=>{
  if(path.startsWith('gallery/scale-reference/')){const bytes=await readFile(new URL('site/public/'+path,repositoryURL));return {ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};}
  return new Promise((resolve,reject)=>network.push({path,signal,reject,async resolve(){const bytes=await readFile(fixtureAssetURL(path));resolve({ok:true,arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)});}}));
 };
-const r=Object.create(PreviewRenderer.prototype);r.stats={requests:0,aborted:0,stale:0,cacheByteLimit:48*1024*1024};r.cache=new Map();r.retiredEntries=new Set();r.pending=new Map();r.token=r.referenceToken=0;r.wire=false;r.stopHover=()=>{};
+const r=Object.create(DesktopIdleRenderer.prototype);r.phone={matches:false};r.playIdle=true;r.stats={requests:0,aborted:0,stale:0,cacheByteLimit:48*1024*1024};r.cache=new Map();r.retiredEntries=new Set();r.pending=new Map();r.token=r.referenceToken=0;r.wire=false;r.stopHover=()=>{};
 r.detail={scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera(38,1,.01,100),contact:new THREE.Object3D(),target:new THREE.Vector3()};r.detail.scene.fog=new THREE.Fog('#c5bdb3',6,18);r.controls={target:new THREE.Vector3(),enabled:false,update(){}};
 r.renderer={domElement:{style:{}},setScissorTest(){},setClearColor(){},clear(){clears++;}};
 r.host=$('#detail');r.visible=true;
@@ -90,13 +90,13 @@ r.host=$('#detail');r.controls=r.createControls(r.host);
 r.viewMotion=new ViewTransition({read:()=>r.viewState(),write:(state,ownership)=>r.applyState(state,ownership),reduced:()=>reduced});
 const location=new URL('models/',siteRoot);
 const history={state:null,replaceState(value,_,url){this.state=structuredClone(value);latestHistorySnapshot=this.state;if(url)location.href=url;},pushState(value,_,url){this.replaceState(value,_,url);pushes++;}};
-const context=vm.createContext({queueMicrotask,validDetailPresentation,detailScreenFrame,innerWidth:1200,innerHeight:800,devicePixelRatio:1,HoverIntent,hoverRowAt,...dimensionPresentation,modelShortName,galleryCategoryLabel,duplicateZhNames,disambiguatedName,initTheme,downloadModelZip,categoryLabel,isUserFacingPack,curatedPackLabel,formatBytes,formatTrianglesCompact,setStoredLang,getStoredWireframe,setStoredWireframe,formatAttribution,showCopyFallback,clearCopyFallback,createDetailHeadingLayout,canonicalEntrancePlan,hasCanonicalDetail,createMobileActivationIntent,thumbnailPlaceholderMarkup,synchronizeThumbnailPlaceholders,parseRoute,iconMarkup,MOTION,installResizeMotionGuard,animateOneShot,cancelOneShot,animatePresence,lockButtonWidth,swapIconSmooth,createDiscreteCameraStepper,ThumbnailQueue:TestThumbnails,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,AbortController,window,document,location,localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:()=>null,setItem(){}},URL,matchMedia,models,catalog,siteRoot,assetURL,readGalleryQuery,galleryURL,emptyFacets,detailHref,PACK_LABELS,WORLD_LABELS,WheelTitle:TestTitle,WheelSettler:TestSettler,filterItems,HoverTurntable:class{},PreviewRenderer:class{constructor(){return r;}},POSTER_IMAGE_SCALE:1,performance:{now},setTimeout:schedule,clearTimeout:id=>timers.delete(id),structuredClone,history,console:{warn(){}},navigator:{}});
+const context=vm.createContext({queueMicrotask,validDetailPresentation,detailScreenFrame,innerWidth:1200,innerHeight:800,devicePixelRatio:1,HoverIntent,hoverRowAt,...dimensionPresentation,modelShortName,galleryCategoryLabel,duplicateZhNames,disambiguatedName,initTheme,downloadModelZip,categoryLabel,isUserFacingPack,curatedPackLabel,formatBytes,formatTrianglesCompact,setStoredLang,getStoredWireframe,setStoredWireframe,formatAttribution,showCopyFallback,clearCopyFallback,createDetailHeadingLayout,canonicalEntrancePlan,hasCanonicalDetail,createMobileActivationIntent,thumbnailPlaceholderMarkup,synchronizeThumbnailPlaceholders,parseRoute,iconMarkup,MOTION,installResizeMotionGuard,animateOneShot,cancelOneShot,animatePresence,lockButtonWidth,swapIconSmooth,createDiscreteCameraStepper,ThumbnailQueue:TestThumbnails,requestAnimationFrame:globalThis.requestAnimationFrame,cancelAnimationFrame:globalThis.cancelAnimationFrame,AbortController,window,document,location,localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:()=>null,setItem(){}},URL,matchMedia,models,catalog,siteRoot,assetURL,readGalleryQuery,galleryURL,emptyFacets,detailHref,PACK_LABELS,WORLD_LABELS,WheelTitle:TestTitle,WheelSettler:TestSettler,filterItems,HoverTurntable:class{},MountedRenderer:class{constructor(){return r;}},POSTER_IMAGE_SCALE:1,performance:{now},setTimeout:schedule,clearTimeout:id=>timers.delete(id),structuredClone,history,console:{warn(){}},navigator:{}});
 let source=await readFile(new URL('../main.js',import.meta.url),'utf8');
 assert(source.includes('export async function mountGallery(){'),'The app must mount explicitly after startup prerequisites');
 // Unwrap only the mount boundary so the existing deterministic probes can still
 // inspect its lexical state. All application event wiring remains the real code.
 source=source.replace('export async function mountGallery(){','').replace('mountIcons(document);','').replace(/\n}\s*$/,'');
-source=source.replace("import('./detail-renderer.js')", 'Promise.resolve({DetailRenderer:PreviewRenderer})');
+source=source.replace("import('./desktop-idle-renderer.js')", 'Promise.resolve({DesktopIdleRenderer:MountedRenderer})');
 source=source.replace(/^import .*;$/gm,'').replace(/^if\(import\.meta\.hot\).*$/gm,'').replace(/if\(state.selected\)await choose\(/m,'if(state.selected)void choose(');
 // Execute the real UI modules in the same deterministic DOM as the entry point.
 const uiModules=await Promise.all(['ui-feedback','wheel-guides','wheel-continuity','detail-continuity'].map(async name=>(await readFile(new URL(`../${name}.js`,import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/^export /gm,'')));
@@ -130,7 +130,7 @@ assert.notEqual(posterB,oldPoster);assert.equal(oldPoster.onload,null);assert.eq
 const pc=p.choose(C);active(C);const posterC=$('#detail-poster');assert.notEqual(posterB,posterC);assert.equal(r.detail.model,null);staleBLoad();staleBError();await flush();active(C);assert.equal(posterC.style.visibility,'visible');
 await request(B).resolve();await settle(pb);active(C);assert.equal($('#detail').dataset.state,'loading');assert.equal(r.detail.model,null);
 await request(C).resolve();await settle(pc);active(C);baseline();assert.equal($('#detail').dataset.state,'ready');
-checks.push('Actual main.js plus PreviewRenderer A→B→C cold selection clears the old model/poster while retaining the stage and rejects stale GLB/image callbacks');
+checks.push('Actual main.js plus DesktopIdleRenderer A→B→C cold selection clears the old model/poster while retaining the stage and rejects stale GLB/image callbacks');
 // The image decode itself may finish after selection changes.
 let finishDecode;posterC.decode=()=>new Promise(resolve=>finishDecode=resolve);const loadC=posterC.onload;loadC();
 r.rotate(80,50);r.zoom(2);const cached=p.choose(first,{preserve:true,view:{azimuth:170,elevation:70}});const currentPoster=$('#detail-poster');finishDecode();await settle(cached);await flush();active(first);baseline();assert.equal(currentPoster.style.visibility,'visible');assert.equal(posterC.onload,null);
@@ -266,6 +266,6 @@ for(const asset of models){
 assert.equal(fullCatalogSelections,models.length);
 checks.push('Every published GLB completes actual selection parsing, poster gating, frame acknowledgement and a fresh interactive baseline; geometry-only texture fixtures are not browser decode coverage');
 assert(clears>=12);r.suspend();p.settler.dispose();window.dispatch('pagehide',{persisted:false});
-await mkdir(new URL('./evidence/',import.meta.url),{recursive:true});await writeFile(new URL('./evidence/selection-orbit-controls-report.json',import.meta.url),JSON.stringify({status:'passed',scope:'Actual main.js, PreviewRenderer and OrbitControls with real GLB parsing in deterministic DOM/network harness; geometry-only texture placeholders; browser parser remains authoritative for texture decoding; no browser raster verification',checks,fullCatalogSelections,canvasClears:clears},null,2));console.log(JSON.stringify({passed:checks.length,checks,fullCatalogSelections,canvasClears:clears},null,2));
+await mkdir(new URL('./evidence/',import.meta.url),{recursive:true});await writeFile(new URL('./evidence/selection-orbit-controls-report.json',import.meta.url),JSON.stringify({status:'passed',scope:'Actual main.js, DesktopIdleRenderer and OrbitControls with real GLB parsing in deterministic DOM/network harness; geometry-only texture placeholders; browser parser remains authoritative for texture decoding; no browser raster verification',checks,fullCatalogSelections,canvasClears:clears},null,2));console.log(JSON.stringify({passed:checks.length,checks,fullCatalogSelections,canvasClears:clears},null,2));
 
 restoreTextureLoader();

@@ -24,8 +24,11 @@ for(const asset of models){
 }
 checks.push('A complete 24-step yaw/zoom sweep across all published real GLBs and four viewport sizes keep both ground anchors fixed, meshes grounded and source/model/reference scale unchanged');
 const asset=metricAsset;
-const r=fixture(asset);compare(r);const callback=source.match(/detail\.addEventListener\('wheel',event=>\{([\s\S]*?)\},\{passive:false,capture:true\}\);/);assert(callback,'production wheel capture callback must be identifiable');
-r.host.addEventListener('wheel',new Function('detail','return event=>{'+callback[1]+'};').call(r,r.host),{passive:false,capture:true});
+const r=fixture(asset);compare(r);
+// Install the actual constructor's complete wheel setup, including capture options and propagation.
+const setup=source.slice(source.indexOf('  this.onWheel='),source.indexOf('  this.observer='));
+assert(setup.includes("addEventListener('wheel'"),'production constructor registers its wheel listener');
+new Function('detail',setup).call(r,r.host);
 let before=sample(r);const wheel=r.host.dispatch('wheel',{deltaY:100,deltaMode:0,clientX:300,clientY:300});let after=sample(r);close(after.zoom,before.zoom/Math.exp(.1),'one custom wheel change only');close(after.distance,before.distance);assert(wheel.defaultPrevented);
 for(const key of ['ctrlKey','metaKey']){before=sample(r);const event=r.host.dispatch('wheel',{deltaY:100,deltaMode:0,[key]:true,clientX:300,clientY:300});after=sample(r);close(after.zoom,before.zoom,key+' does not also zoom model');assert(!event.defaultPrevented,key+' browser default retained');}
 checks.push('Actual production wheel capture callback prevents native double zoom and preserves ctrl/meta browser-default behavior');

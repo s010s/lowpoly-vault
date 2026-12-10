@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {ScaleCompanion} from '../scale-reference.js';
 import {ViewTransition} from '../view-transition.js';
-import {PreviewRenderer} from '../renderer.js';
-import {publishedModels,assetURL,referencesURL,parseGeometry,repositoryURL} from './geometry-fixtures.mjs';
+import {DesktopIdleRenderer} from '../desktop-idle-renderer.js';
+import {publishedModels,readDesktopEntry,referencesURL,parseGeometry,repositoryURL} from './geometry-fixtures.mjs';
 const source=await readFile(new URL('../renderer.js',import.meta.url),'utf8');
 class Element{
  constructor(){this.events=new Map();this.style={};this.clientHeight=900;this.clientWidth=1440;}
@@ -29,14 +28,14 @@ const parse=async path=>(await parseGeometry(path)).scene;
 const models=await publishedModels();
 const refs={hand:await parse(new URL('hand-18cm-technical.glb',referencesURL)),human:await parse(new URL('human-180cm.glb',referencesURL))};
 const entries=new Map();
-for(const asset of models){const root=await parse(assetURL(asset.glb)),box=new THREE.Box3().setFromObject(root);entries.set(asset.id,{root,box,size:box.getSize(new THREE.Vector3()),sha256:createHash('sha256').update(await readFile(assetURL(asset.glb))).digest('hex')});}
+for(const asset of models)entries.set(asset.id,await readDesktopEntry(asset));
 // Explicit meter-authored synthetic geometry for actual Compare async lifecycle.
 const metricAsset={id:'test-meter-box',units:'meters',dimensions:[.12,.08,.1]};
 const metricRoot=new THREE.Mesh(new THREE.BoxGeometry(...metricAsset.dimensions),new THREE.MeshBasicMaterial());
 const metricBox=new THREE.Box3().setFromObject(metricRoot);
 entries.set(metricAsset.id,{root:metricRoot,box:metricBox,size:metricBox.getSize(new THREE.Vector3())});
 function fixture(asset,explicitEntry){
- const r=Object.create(PreviewRenderer.prototype);r.stats={};r.referenceToken=0;r.cameraInputGeneration=0;r.stopHover=()=>{};r.draw=()=>{};
+ const r=Object.create(DesktopIdleRenderer.prototype);r.stats={};r.referenceToken=0;r.cameraInputGeneration=0;r.stopHover=()=>{};r.draw=()=>{};
  r.detail={scene:new THREE.Scene(),camera:new THREE.PerspectiveCamera(38,1440/900,.01,100),contact:new THREE.Object3D(),target:new THREE.Vector3()};
  r.attach(r.detail,asset,explicitEntry??entries.get(asset.id));r.host=new Element();r.controls=r.createControls(r.host);r.controls.enabled=true;
  r.viewMotion=new ViewTransition({read:()=>r.viewState(),write:(state,ownership)=>r.applyState(state,ownership)});r.applyState(r.singleState());r.resizeCamera(r.detail,1440,900);

@@ -340,8 +340,8 @@ function handleDetailError(version, id, error) {
 
 async function ensureDetailRenderer() {
   if (detailRenderer) return detailRenderer;
-  const { DetailRenderer } = await import('./gallery/detail-renderer.js');
-  detailRenderer = new DetailRenderer($('#detail-stage'), undefined, { inPlace: true });
+  const { DesktopIdleRenderer: DetailRenderer } = await import('./gallery/desktop-idle-renderer.js');
+  detailRenderer = new DetailRenderer($('#detail-stage'), undefined, { inPlace: true, playIdle: true });
   detailRenderer.wire = getStoredWireframe();
   detailRenderer.onDirtyChange = () => syncDetailTools();
   detailRenderer.onInteraction = () => {

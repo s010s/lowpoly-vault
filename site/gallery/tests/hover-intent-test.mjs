@@ -21,7 +21,7 @@ function fixture(){
  // Execute the actual wheel event bindings, not a duplicate implementation.
  const start=source.indexOf("wheel.addEventListener('scroll'");const end=source.indexOf("wheel.addEventListener('keydown'",start);
  const window=new EventTarget();
- vm.runInNewContext(source.slice(start,end),{wheel,window,hover,settler,stopHover:()=>hover.clear(),collectionScroll:0,restoringHistory:false,programmaticPosition:null,renderWheel:()=>{},saveCurrentHistory:()=>{},phoneContinuity:{stop(){}},wheelContinuity:{stop(){}},hasBrowsed:false});
+ vm.runInNewContext(source.slice(start,end),{wheel,window,hover,settler,stopHover:()=>hover.clear(),collectionScroll:0,restoringHistory:false,programmaticPosition:null,renderWheel:()=>{},saveCurrentHistory:()=>{},cancelPosterWarmup(){},phoneContinuity:{stop(){}},wheelContinuity:{stop(){}},hasBrowsed:false});
  const event=(type,properties={})=>Object.assign(new Event(type),properties);
  return {hover,settler,wheel,window,a,b,sessions,timers,frames,
   move:(pointerType='mouse',x=50,y=50)=>hover.pointer({pointerType,clientX:x,clientY:y}),
@@ -85,7 +85,8 @@ await test('disposal, pointer hold and cancellation do not schedule phantom reco
 });
 await test('main wiring cancels lifecycle changes and resumes only current selection success',async()=>{
  assert.match(source,/if\(version!==selectionVersion\|\|!ready\)return;currentReady=true;hover.refresh\(\)/);
- for(const binding of ["document.addEventListener('visibilitychange',stopHover)","window.addEventListener('pagehide',stopHover)","window.addEventListener('pointercancel',stopHover)"])assert.ok(source.includes(binding));
+ // The visibility handler also cancels thumbnail work. Its event is exercised below.
+ for(const binding of ["window.addEventListener('pagehide',stopHover)","window.addEventListener('pointercancel',stopHover)"])assert.ok(source.includes(binding));
  assert.ok(!source.includes('hoverRow===row'));
 });
 await test('actual main pointer wiring and choose ready callback recover the selected card',async()=>{
@@ -110,7 +111,7 @@ await test('actual main pointer wiring and choose ready callback recover the sel
   validDetailPresentation,detailScreenFrame,canonicalEntrancePlan:()=>({opening:null,canonicalFirst:false}),hasCanonicalDetail:()=>false,
   phoneContinuity:{fromWheel:()=>null,stop(){},travel(){}},wheelContinuity:{stop(){}},stagePoster:{frame:()=>null,clear(){}},mobileIntent:{clear(){},bind(){},cancel(){}},wheelArtwork:()=>null,
   detailHeadingLayout:{apply(){},refresh(){}},createDetailHeadingLayout:()=>({apply(){},refresh(){}}),title:{textContent:'',focus(){}},stage:$('#detail'),
-  showModelWorkspace(){},cancelPosterWarmup(){},cancelGalleryZip(){},integrityBlocked:false,assetSummaryLine:()=>'Geology',syncMetricCard(){},setDownloadsDisabled(){},setStageNotice(){},syncMobileChrome(){},stageNoticeKind:null,compareLoadKind:null,compareError:false,mobile3DActive:false,getStoredWireframe:()=>false,
+  showModelWorkspace(){},cancelPosterWarmup(){},thumbnails:{clear(){}},cancelGalleryZip(){},integrityBlocked:false,assetSummaryLine:()=>'Geology',syncMetricCard(){},setDownloadsDisabled(){},setStageNotice(){},syncMobileChrome(){},stageNoticeKind:null,compareLoadKind:null,compareError:false,mobile3DActive:false,getStoredWireframe:()=>false,
   infoContent(){},renderSummary(){},renderWheel(){},syncMobileView(){},mobile:()=>false,short:()=> 'A',
   t:en=>en,urlAsset:value=>value,$,cancelSelectedPoster:null,poster:()=>'',URL,location:{href:'https://example.test/models/'},
   setTimeout:()=>0,clearTimeout(){}});
@@ -123,7 +124,7 @@ await test('actual main pointer wiring and choose ready callback recover the sel
  if(!loads.length)await choice;assert.equal(loads.length,1,'actual choose reaches renderer selection');
  loads[0].resolve(true);await choice;assert.equal($('#detail-poster').style.transform,undefined);assert.equal($('#detail-poster').dataset.presentationFrame,undefined);assert.equal(timers.size,1,'real choose readiness retries retained pointer');
  for(const fn of timers.values())fn();timers.clear();assert.equal(previews.length,1);previews[0].resolve(true);await flush();assert.equal(renderer.animations,1);
- document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));assert.equal(renderer.hover,null);
+ assert.ok(renderer.hover);document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));assert.equal(renderer.hover,null);
  document.hidden=false;document.dispatchEvent(new Event('visibilitychange'));assert.equal(timers.size,0);
  move();for(const fn of timers.values())fn();timers.clear();assert.equal(previews.length,2);
  window.dispatchEvent(new Event('pagehide'));previews[1].resolve(true);await flush();assert.equal(renderer.animations,1,'late pagehide promise cannot restart');

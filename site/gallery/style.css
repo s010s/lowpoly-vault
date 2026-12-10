@@ -610,3 +610,13 @@ html[data-theme-switching="true"] *,html[data-theme-switching="true"] *::before,
   #credits[data-copy-state=success],#credits[data-copy-state=error],#share-link[data-copy-state=success],#share-link[data-copy-state=error]{color:ButtonText}
   .focus-guide-right::before,.focus-guide-right::after{background:CanvasText;opacity:.45}
 }
+
+/* Reserve room for this revision's moving antenna on narrow Waptia detail views.
+   Keep the original pose, scale and vertical placement through the first live frame. */
+@media (min-width:761px){
+  #detail-poster[src*="/idle-v1/waptia/idle-r001/"],
+  #detail-poster[data-glb-sha="e116dc5c500d722bcdec9f9604cbb4fb85ecf92a113b044824b107d33e26bc72"],
+  .continuity-same-source[data-glb-sha="e116dc5c500d722bcdec9f9604cbb4fb85ecf92a113b044824b107d33e26bc72"]{
+    transform:translateX(calc(-6cqmin + clamp(0px,26.25cqh - 25cqw,1.25cqmin)));
+  }
+}

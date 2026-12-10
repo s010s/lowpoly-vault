@@ -1,3 +1,4 @@
+import {verifyIdleRelease} from './idle-release.mjs';
 /** Integration of already-reviewed models: existence, one build, packaging. Not model QA. */
 import assert from 'node:assert/strict';
 import {checkGlbSizes} from './glb-size-gate.mjs';
@@ -62,12 +63,14 @@ export async function buildSimple(){
  console.log(`GLB material gate: ${materialGate.changed_count} new/replaced files pass (${materialGate.unchanged_count} unchanged baseline files skipped).`);
  const {checkDelivery}=await import('./unified-delivery-contract.mjs');
  const delivery=await checkDelivery({root:process.cwd()});
+ const resources=JSON.parse(await readFile('site/public/gallery/resources.json','utf8'));
+ const idleCount=await verifyIdleRelease(source,resources);
+ if(idleCount)console.log(`Idle release: ${idleCount} source, clip and poster sets verified.`);
  if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||'')) process.env.VITE_RELEASE_CATALOG_TOKEN=process.env.GITHUB_SHA;
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});assert.equal(build.status,0,build.error?.message||'Vite failed');
  await clearDeliveredAssets('dist');
  const pruned=await pruneUnusedPublicPosters(source,delivery,{out:'dist'});
  if(pruned.removedFiles)console.log(`Pruned ${pruned.removedFiles} unreferenced poster files (${(pruned.removedBytes/1e6).toFixed(1)} MB) from dist.`);
- const resources=JSON.parse(await readFile('site/public/gallery/resources.json','utf8'));
  const previewById=new Map(delivery.models.filter(m=>m.files?.right?.path?.startsWith('site/public/')).map(m=>[m.id,m.files.right.path.slice('site/public/'.length)]));
  const cardPreviewById=new Map(delivery.models.filter(m=>m.files?.left?.path?.startsWith('site/public/')).map(m=>[m.id,m.files.left.path.slice('site/public/'.length)]));
  let manifest=await deliverManifestAssets(source,'dist',{verifyHashes:false,includeBundles:false,previewById});
