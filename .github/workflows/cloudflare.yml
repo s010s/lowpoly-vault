@@ -44,4 +44,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Set the repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          npx --yes wrangler@4.125.0 deploy --config wrangler.jsonc
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/vault-version.jsonl" npx --yes wrangler@4.125.0 versions upload --config wrangler.jsonc --tag "${GITHUB_SHA:0:12}"
+          version=$(jq -ser '[.[] | select(.type == "version-upload" and .worker_name == "lowpoly-vault")] | if length == 1 then .[0].version_id else error("Missing unique Vault version") end | select(test("^[0-9a-fA-F-]{36}$"))' "$RUNNER_TEMP/vault-version.jsonl")
+          npx --yes wrangler@4.125.0 versions deploy "${version}@100%" --config wrangler.jsonc --yes
