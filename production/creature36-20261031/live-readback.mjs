@@ -24,8 +24,8 @@ try{
   const poster=resources.posters[row.id],images=[];
   for(const role of ['wheel','detail']){const path=poster[role],pin=resources.files.find(f=>f.path===path);assert(pin);const b=Buffer.from(await(await get(path)).arrayBuffer());assert.equal(sha(b),pin.sha256);images.push({role,path,sha256:sha(b),bytes:b.length});assert.equal(display.galleryPosters[role],path);}
   for(const [path,lang] of [[`models/${row.id}/`,'en'],[`zh-CN/models/${row.id}/`,'zh']]){const html=await(await get(path)).text();assert(html.includes(escapeHTML(current.name[lang])),`Localized model name missing: ${path}`);}
-  const blend=await get(live.blend,'HEAD');assert.equal(Number(blend.headers.get('content-length')),current.file_sizes.blend);
-  report.models.push({id:row.id,status:'PASS',glb_sha256:sha(glb),glb_bytes:glb.length,posters:images,bilingual_pages:true,blend_head_bytes:current.file_sizes.blend});
+  const blend=Buffer.from(await(await get(live.blend)).arrayBuffer());assert.equal(blend.length,current.file_sizes.blend);assert.equal(sha(blend),current.sha256.blend);
+  report.models.push({id:row.id,status:'PASS',glb_sha256:sha(glb),glb_bytes:glb.length,posters:images,bilingual_pages:true,blend_bytes:blend.length,blend_sha256:sha(blend)});
   console.log('LIVE_BYTES_PASS',row.id,glb.length,row.glb_sha256);
  }
  report.status='PASS';assert.equal(report.models.length+report.superseded.length,36);
