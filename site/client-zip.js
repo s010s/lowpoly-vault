@@ -126,7 +126,7 @@ function defaultCreditsText(asset) {
   const author = asset?.author || 'Leon Made This / s010s';
   const license = asset?.license || 'CC-BY-4.0';
   const source = asset?.source_url || 'https://github.com/s010s/lowpoly-vault';
-  const modelLink = asset?.id ? `https://s010s.github.io/lowpoly-vault/models/${asset.id}/` : source;
+  const modelLink = asset?.id ? `https://leon-made-this.work/lowpoly-vault/models/${asset.id}/` : source;
   return `${title}${titleZh && titleZh !== title ? `\n${titleZh}` : ''}\nCreator: ${author}\nModel: ${modelLink}\nSource: ${source}\nLicense: ${license}\nhttps://creativecommons.org/licenses/by/4.0/\nIndicate changes if modified.\n`;
 }
 

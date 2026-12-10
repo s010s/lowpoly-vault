@@ -1,7 +1,7 @@
 name: Check deployed site
 on:
   workflow_run:
-    workflows: ['Validate and deploy asset gallery']
+    workflows: ['Validate gallery and deploy to Cloudflare']
     types: [completed]
 permissions:
   contents: read
@@ -22,12 +22,12 @@ jobs:
           node-version: '22.23.4'
       - name: Read back the deployed commit, page and sample downloads
         env:
-          SITE_URL: https://s010s.github.io/lowpoly-vault/
+          SITE_URL: https://leon-made-this.work/lowpoly-vault/
           DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node site/ci-live-smoke.mjs
       - name: Read back the 36 creature model files, posters and bilingual pages
         env:
-          SITE_URL: https://s010s.github.io/lowpoly-vault/
+          SITE_URL: https://leon-made-this.work/lowpoly-vault/
           DEPLOYED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: node production/creature36-20261031/live-readback.mjs
       - uses: actions/upload-artifact@v4

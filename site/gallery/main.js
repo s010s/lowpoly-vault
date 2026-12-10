@@ -1,3 +1,4 @@
+import {museumEditionHref} from '../museum-edition-links.js';
 import {downloadModelZip} from '../client-zip.js';
 import {createDetailHeadingLayout} from './detail-heading-policy.js';
 import './style.css';
@@ -627,6 +628,8 @@ function infoContent(asset){
  // 5. Utility links (standalone page, GitHub source, credits download).
  const links=document.createElement('div');links.className='info-links';
  const page=document.createElement('a');page.href=detailHref(asset.id,state.lang);page.textContent=t('Open standalone model page →','打开独立详情页 →');links.append(page);
+ const edition=museumEditionHref(asset.id,state.lang,siteRoot.pathname);
+ if(edition){const link=document.createElement('a');link.href=edition;link.textContent=t('Museum animation edition','博物馆动画版');links.append(link);}
  const source=document.createElement('a');source.href=asset.source_url;source.target='_blank';source.rel='noopener noreferrer';source.textContent=t('Source repository ↗','GitHub 源码仓库 ↗');links.append(source);
  if(asset.downloads?.credits){
   const link=document.createElement('a');link.href=urlAsset(asset.downloads.credits);link.download='';link.textContent=t('Download attribution text','下载署名文本');links.append(link);

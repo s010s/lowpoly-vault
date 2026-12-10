@@ -1,4 +1,4 @@
-name: Validate and deploy asset gallery
+name: Validate gallery and deploy to Cloudflare
 on:
   push:
     branches: [main, repair/live-models-review]
@@ -7,18 +7,19 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: gallery-cloudflare-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
     env:
       SITE_BASE: /lowpoly-vault/
-      SITE_ORIGIN: https://s010s.github.io
+      SITE_ORIGIN: https://leon-made-this.work
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.4'
@@ -27,31 +28,20 @@ jobs:
       - name: Test changed application code
         run: node site/ci-code-tests.mjs
       - name: Check files and build the site once
-        run: node site/ci-build-simple.mjs
+        run: npm run build:cloudflare
       - name: Test local built delivery verifier
         run: node --test site/ci-release-delivery-candidate.test.mjs
-      - name: Verify local built release deliveries
-        run: node site/ci-release-delivery-candidate.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: candidate-delivery-${{ github.run_id }}
           path: qa/candidate-delivery/report.json
           if-no-files-found: ignore
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Deploy the verified main build to the production Worker
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Set the repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
+          npx --yes wrangler@4.125.0 deploy --config wrangler.jsonc

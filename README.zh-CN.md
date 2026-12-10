@@ -6,7 +6,7 @@
 
 使用 Blender 制作 · 可编辑、可复用、可再创作
 
-[浏览资产](https://s010s.github.io/lowpoly-vault/zh-CN/) · [格式与流程](#格式与流程) · [许可](#许可与署名) · [English](README.md)
+[浏览资产](https://leon-made-this.work/lowpoly-vault/zh-CN/) · [格式与流程](#格式与流程) · [许可](#许可与署名) · [English](README.md)
 
 </div>
 
@@ -21,7 +21,7 @@ Lowpoly Vault 是 **Leon Made This / [s010s](https://github.com/s010s)** 持续�
 | 可编辑的 **Blender** 源文件 | 通用 **GLB** 导出文件 | **PNG** 预览图与分类 **Web 3D** 展厅 |
 | 修改几何、材质与构图 | 导入实时场景 | 按主题与类别寻找资产 |
 
-可重现脚本与可复用 Skills 将记录从建模到导出的制作过程。展厅使用 [GitHub Pages](https://s010s.github.io/lowpoly-vault/zh-CN/) 托管，提供英文与简体中文模型页面。
+可重现脚本与可复用 Skills 将记录从建模到导出的制作过程。展厅使用 [Cloudflare Workers](https://leon-made-this.work/lowpoly-vault/zh-CN/) 托管，提供英文与简体中文模型页面。
 
 **选择主题 → 寻找资产 → 编辑或导入 → 标注署名。**
 

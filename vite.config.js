@@ -28,7 +28,7 @@ async function catalogFile(pathname){
  return path===`assets/${name}.json`?catalog.index:catalog.shards.get(path)||catalog.details.get(path);
 }
 export default defineConfig({
- root:'site',base:siteBase,build:{outDir:'../dist',emptyOutDir:true,rollupOptions:{output:{manualChunks(id){if(id.endsWith('/site/render-preset.js'))return 'presentation';}}}},
+ root:'site',base:siteBase,build:{outDir:'../dist',emptyOutDir:true,rollupOptions:{input:{index:resolve('site/index.html'),museumEdition:resolve('site/museum-edition.html')},output:{manualChunks(id){if(id.endsWith('/site/render-preset.js'))return 'presentation';}}}},
  plugins:[{name:'local-asset-preview',configureServer(server){server.middlewares.use(async(req,res,next)=>{
   let pathname=new URL(req.url,'http://localhost').pathname;
   if(siteBase !== '/' && pathname.startsWith(siteBase)) pathname='/'+pathname.slice(siteBase.length);

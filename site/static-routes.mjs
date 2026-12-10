@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { normalizeSiteBase, routeHref, filterAndSortCatalog, CATALOG_PAGE_SIZE } from './routes.js';
 import { createCuration, CATALOG_DATA } from './curation.js';
 import { words } from './words.js';
+import { museumEditionHref } from './museum-edition-links.js';
 import { homepageStartupStyle } from './home-startup.mjs';
 import { galleryStartupResources, galleryStartupContent } from './gallery/startup.mjs';
 import {
@@ -68,7 +69,7 @@ function downloadLinks(asset, lang, base) {
   }).join('')}</div>${asset.downloads?.credits ? `<a download href="${base}${escape(asset.downloads.credits)}">${t.credits}</a>` : ''}`;
 }
 
-function detailContent(asset, lang, base, { catalogMembership, PACK_LABELS }) {
+function detailContent(asset, lang, base, { catalogMembership, PACK_LABELS }, includeMuseumEditions) {
   const t = labels[lang], membership = catalogMembership(asset);
   const locale = lang === 'zh-CN' ? 'zh-CN' : 'en-US';
   const curatedPacks = membership.packs.filter(isUserFacingPack);
@@ -85,8 +86,10 @@ function detailContent(asset, lang, base, { catalogMembership, PACK_LABELS }) {
     })
     .filter(Boolean)
     .join(' · ');
+  const edition = includeMuseumEditions && museumEditionHref(asset.id, lang, base);
+  const editionLink = edition ? `<p><a href="${edition}">${lang === 'en' ? 'Museum animation edition' : '博物馆动画版'}</a></p>` : '';
   const validSources = (asset.sources || []).filter(source => /^https?:\/\//.test(source.url || ''));
-  return `<nav class="static-breadcrumbs" aria-label="Breadcrumb"><a href="${routeHref({ type: 'home', lang }, base)}">${t.home}</a><span>/</span><a href="${routeHref({ type: 'models', lang }, base)}">${t.models}</a><span>/</span><span>${escape(localized(asset.name, lang))}</span></nav><div class="static-detail"><div><img class="static-preview" src="${base}${escape(asset.card_preview || asset.preview)}" alt="${escape(localized(asset.name, lang))}" width="900" height="900"></div><section><span class="static-kicker">${t.details} · CC BY 4.0</span><h1>${escape(localized(asset.name, lang))}</h1><p>${escape(localized(asset.description, lang))}</p><dl class="static-specs"><dt>${t.category}</dt><dd><a href="${escape(routeHref({ type: 'models', lang, query: { category: asset.category } }, base))}">${escape(categoryLabel(asset.category, lang))}</a></dd>${packLinks ? `<dt>${t.packs}</dt><dd>${packLinks}</dd>` : ''}${specs.filter(([, value]) => value).map(([name, value]) => `<dt>${name}</dt><dd>${escape(value)}</dd>`).join('')}${filesSummary ? `<dt>${t.files}</dt><dd>${escape(filesSummary)}</dd>` : ''}<dt>${t.license}</dt><dd><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a></dd></dl>${downloadLinks(asset, lang, base)}<p class="static-license">${t.credit}</p></section></div>${localized(asset.scientific_scope, lang) ? `<h2>${t.scope}</h2><p>${escape(localized(asset.scientific_scope, lang))}</p>` : ''}${validSources.length ? `<h2>${t.sources}</h2><ul>${validSources.map(source => `<li><a href="${escape(source.url)}" rel="noopener noreferrer">${escape(source.title || source.url)} ↗</a></li>`).join('')}</ul>` : ''}`;
+  return `<nav class="static-breadcrumbs" aria-label="Breadcrumb"><a href="${routeHref({ type: 'home', lang }, base)}">${t.home}</a><span>/</span><a href="${routeHref({ type: 'models', lang }, base)}">${t.models}</a><span>/</span><span>${escape(localized(asset.name, lang))}</span></nav><div class="static-detail"><div><img class="static-preview" src="${base}${escape(asset.card_preview || asset.preview)}" alt="${escape(localized(asset.name, lang))}" width="900" height="900"></div><section><span class="static-kicker">${t.details} · CC BY 4.0</span><h1>${escape(localized(asset.name, lang))}</h1><p>${escape(localized(asset.description, lang))}</p><dl class="static-specs"><dt>${t.category}</dt><dd><a href="${escape(routeHref({ type: 'models', lang, query: { category: asset.category } }, base))}">${escape(categoryLabel(asset.category, lang))}</a></dd>${packLinks ? `<dt>${t.packs}</dt><dd>${packLinks}</dd>` : ''}${specs.filter(([, value]) => value).map(([name, value]) => `<dt>${name}</dt><dd>${escape(value)}</dd>`).join('')}${filesSummary ? `<dt>${t.files}</dt><dd>${escape(filesSummary)}</dd>` : ''}<dt>${t.license}</dt><dd><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 ↗</a></dd></dl>${downloadLinks(asset, lang, base)}${editionLink}<p class="static-license">${t.credit}</p></section></div>${localized(asset.scientific_scope, lang) ? `<h2>${t.scope}</h2><p>${escape(localized(asset.scientific_scope, lang))}</p>` : ''}${validSources.length ? `<h2>${t.sources}</h2><ul>${validSources.map(source => `<li><a href="${escape(source.url)}" rel="noopener noreferrer">${escape(source.title || source.url)} ↗</a></li>`).join('')}</ul>` : ''}`;
 }
 
 function metadata(template, { title, description, url, alternateEN, alternateZH, image, lang, review, asset, base }) {
@@ -124,7 +127,7 @@ function renderHomeCategoriesStatic(assets, lang, base) {
   }).join('');
 }
 
-export async function writeStaticRoutes(manifest, outDir, { base = process.env.SITE_BASE || '/', origin = process.env.SITE_ORIGIN || 'https://s010s.github.io', catalogData = CATALOG_DATA, galleryCatalogPath } = {}) {
+export async function writeStaticRoutes(manifest, outDir, { base = process.env.SITE_BASE || '/', origin = process.env.SITE_ORIGIN || 'https://s010s.github.io', catalogData = CATALOG_DATA, galleryCatalogPath, includeMuseumEditions = false } = {}) {
   const curation = createCuration(catalogData), { catalogMembership } = curation;
   base = normalizeSiteBase(base);
   origin = new URL(origin).origin;
@@ -231,7 +234,7 @@ export async function writeStaticRoutes(manifest, outDir, { base = process.env.S
     for (const asset of assets) {
       await emit(
         { type: 'detail', lang, id: asset.id },
-        detailContent(asset, lang, base, curation),
+        detailContent(asset, lang, base, curation, includeMuseumEditions),
         `${titleName(asset)} · ${lang === 'en' ? 'Low-poly 3D model' : '低多边形 3D 模型'} | Lowpoly Vault`,
         localized(asset.description, lang),
         asset,

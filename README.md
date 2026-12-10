@@ -6,7 +6,7 @@
 
 Made with Blender · Built to edit, reuse, and remix
 
-[Browse assets](https://s010s.github.io/lowpoly-vault/) · [Formats & workflow](#formats--workflow) · [License](#license--credit) · [简体中文](README.zh-CN.md)
+[Browse assets](https://leon-made-this.work/lowpoly-vault/) · [Formats & workflow](#formats--workflow) · [License](#license--credit) · [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -21,7 +21,7 @@ Lowpoly Vault is a growing library of original, stylized 3D assets by **Leon Mad
 | Editable **Blender** sources | Portable **GLB** exports | **PNG** previews and a categorized **Web 3D** gallery |
 | Change geometry, materials, and composition | Bring assets into real-time scenes | Find assets by theme and category |
 
-Reproducible scripts and reusable Skills document the path from concept and modeling to export and review. The gallery is hosted on [GitHub Pages](https://s010s.github.io/lowpoly-vault/) with English and Simplified Chinese model pages.
+Reproducible scripts and reusable Skills document the path from concept and modeling to export and review. The gallery is hosted on [Cloudflare Workers](https://leon-made-this.work/lowpoly-vault/) with English and Simplified Chinese model pages.
 
 **Choose a theme → find an asset → edit or import → credit the creator.**
 
