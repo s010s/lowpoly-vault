@@ -1,4 +1,4 @@
-/** HTTP readback of this batch after GitHub Pages reports deployment success.
+/** HTTP readback of this batch after Cloudflare Workers reports deployment success.
  * No credentials, mutations or alternate network route. Future revisions of an
  * ID are reported as superseded and checked by their own release coordinator.
  */
@@ -7,8 +7,8 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const folder='production/creature36-20261031',ledger=JSON.parse(await readFile(folder+'/integration-ledger.json')),source=JSON.parse(await readFile('assets/manifest.json')),resources=JSON.parse(await readFile('site/public/gallery/resources.json'));
 const expected=process.env.DEPLOYED_SHA;assert(/^[a-f0-9]{40}$/.test(expected||''));
-const base=new URL(process.env.SITE_URL);assert.equal(base.origin,'https://s010s.github.io');assert.equal(base.pathname,'/lowpoly-vault/');
-const report={status:'RUNNING',source_commit:expected,scope:'Actual public GitHub Pages HTTP bytes from GitHub Actions, not a browser or physical-device test.',models:[],superseded:[]};
+const base=new URL(process.env.SITE_URL);assert.equal(base.origin,'https://leon-made-this.work');assert.equal(base.pathname,'/lowpoly-vault/');
+const report={status:'RUNNING',source_commit:expected,scope:'Actual public Cloudflare Workers HTTP bytes from GitHub Actions, not a browser or physical-device test.',models:[],superseded:[]};
 const get=async(path,method='GET')=>{assert(!path.startsWith('/')&&!path.includes('..'));const u=new URL(path,base);u.searchParams.set('deployment',expected);const r=await fetch(u,{method,signal:AbortSignal.timeout(60000),cache:'no-store'});assert(r.ok,`${path}: HTTP ${r.status}`);return r;};
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
