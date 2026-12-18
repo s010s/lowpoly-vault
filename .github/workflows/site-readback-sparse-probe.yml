@@ -1,0 +1,52 @@
+name: Probe sparse site readback (no deployment)
+on:
+  push:
+    branches: [ci/site-readback-sparse-probe-20261218]
+    paths: [.github/workflows/site-readback-sparse-probe.yml]
+permissions:
+  contents: read
+jobs:
+  sparse-readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE_URL: https://leon-made-this.work/lowpoly-vault/
+      DEPLOYED_SHA: 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c
+    steps:
+      - name: Check out only the five live-readback files at the deployed commit
+        uses: actions/checkout@v4
+        with:
+          ref: 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /site/ci-live-smoke.mjs
+            /production/creature36-20261031/live-readback.mjs
+            /production/creature36-20261031/integration-ledger.json
+            /assets/manifest.json
+            /site/public/gallery/resources.json
+      - name: Prove commit and exact materialized files
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$DEPLOYED_SHA"
+          diff -u <(printf '%s\n' \
+            assets/manifest.json \
+            production/creature36-20261031/integration-ledger.json \
+            production/creature36-20261031/live-readback.mjs \
+            site/ci-live-smoke.mjs \
+            site/public/gallery/resources.json) \
+            <(find . -path ./.git -prune -o -type f -printf '%P\n' | LC_ALL=C sort)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Read back the deployed commit, page and sample downloads
+        run: node site/ci-live-smoke.mjs
+      - name: Read back the 36 creature model files, posters and bilingual pages
+        run: node production/creature36-20261031/live-readback.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sparse-readback-probe
+          path: qa/live-smoke/
+          if-no-files-found: error
