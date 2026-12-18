@@ -12,8 +12,6 @@ jobs:
     env:
       SITE_BASE: /lowpoly-vault/
       SITE_ORIGIN: https://leon-made-this.work
-      WARM_DIR: ${{ runner.temp }}/vault-warm-checkout
-      PROOF_DIR: ${{ runner.temp }}/vault-warm-proof
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -21,6 +19,7 @@ jobs:
       - name: Seed one checkout with exact production refs
         shell: bash
         run: |
+          export WARM_DIR="$RUNNER_TEMP/vault-warm-checkout" PROOF_DIR="$RUNNER_TEMP/vault-warm-proof"
           mkdir -p "$PROOF_DIR" "$WARM_DIR"
           df -B1 "$WARM_DIR" | tee "$PROOF_DIR/disk-start.txt"
           git init -q "$WARM_DIR"
@@ -50,9 +49,10 @@ jobs:
           git count-objects -vH | tee "$PROOF_DIR/seed-objects.txt"
           df -B1 "$WARM_DIR" | tee "$PROOF_DIR/disk-seeded.txt"
       - name: Test both exact trusted main versions in the same worktree
-        working-directory: ${{ env.WARM_DIR }}
         shell: bash
         run: |
+          export WARM_DIR="$RUNNER_TEMP/vault-warm-checkout" PROOF_DIR="$RUNNER_TEMP/vault-warm-proof"
+          cd "$WARM_DIR"
           test "$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' git diff --name-only 56c0f4964a5dc4b390755566740ebe6cbe53ee72 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c)" = assets/manifest.json
           run_gates() {
             local tag="$1" before="$2" head="$3" tree="$4"
@@ -94,5 +94,5 @@ jobs:
         if: always()
         with:
           name: worker-warm-checkout-proof
-          path: ${{ env.PROOF_DIR }}/
+          path: ${{ runner.temp }}/vault-warm-proof/
           if-no-files-found: error
