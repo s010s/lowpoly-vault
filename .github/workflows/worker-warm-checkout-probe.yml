@@ -1,0 +1,98 @@
+name: Measure warm Worker checkout without deployment
+on:
+  push:
+    branches: [ci/worker-warm-checkout-probe-20261218]
+    paths: [.github/workflows/worker-warm-checkout-probe.yml]
+permissions:
+  contents: read
+jobs:
+  warm-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SITE_BASE: /lowpoly-vault/
+      SITE_ORIGIN: https://leon-made-this.work
+      WARM_DIR: ${{ runner.temp }}/vault-warm-checkout
+      PROOF_DIR: ${{ runner.temp }}/vault-warm-proof
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - name: Seed one checkout with exact production refs
+        shell: bash
+        run: |
+          mkdir -p "$PROOF_DIR" "$WARM_DIR"
+          df -B1 "$WARM_DIR" | tee "$PROOF_DIR/disk-start.txt"
+          git init -q "$WARM_DIR"
+          cd "$WARM_DIR"
+          git remote add origin https://github.com/s010s/lowpoly-vault.git
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          export GIT_TERMINAL_PROMPT=0
+          /usr/bin/time -p -o "$PROOF_DIR/seed-history-seconds.txt" git -c protocol.version=2 fetch --depth=1 --filter=blob:none --no-tags --no-recurse-submodules origin \
+            dfa8877b3a74959ce514c4c1dea93351d1a4f952:refs/bench/size \
+            5255c1c99fe9c87864155ae6654fc91ec8e7cf5f:refs/bench/material \
+            44a9d6a0c56920658369b374a0aa4b458e7845f0:refs/bench/delivery
+          /usr/bin/time -p -o "$PROOF_DIR/seed-head-seconds.txt" git -c protocol.version=2 fetch --depth=2 --filter=blob:none --no-tags --no-recurse-submodules origin \
+            39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c:refs/bench/base
+          while read -r ref sha; do
+            git cat-file -e "$ref^{commit}"
+            test "$(git show "$ref:assets/manifest.json" | git hash-object --stdin)" = "$sha"
+          done <<'PINS'
+          dfa8877b3a74959ce514c4c1dea93351d1a4f952 3eb7692e49d0068ef778591862541dabd4b160d0
+          5255c1c99fe9c87864155ae6654fc91ec8e7cf5f 4ef8390bacb199156a75d21c2cc3d0b569656782
+          44a9d6a0c56920658369b374a0aa4b458e7845f0 219ddd6f80d1da79678979c706b7345fea5150a9
+          PINS
+          /usr/bin/time -p -o "$PROOF_DIR/cold-materialize-seconds.txt" git checkout --detach 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c
+          test "$(git rev-parse HEAD^{tree})" = f47368dc6c1ebaa3657cc2646fae7fea89f1a4d1
+          test "$(git ls-files | wc -l)" -eq 49826
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git count-objects -vH | tee "$PROOF_DIR/seed-objects.txt"
+          df -B1 "$WARM_DIR" | tee "$PROOF_DIR/disk-seeded.txt"
+      - name: Test both exact trusted main versions in the same worktree
+        working-directory: ${{ env.WARM_DIR }}
+        shell: bash
+        run: |
+          test "$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' git diff --name-only 56c0f4964a5dc4b390755566740ebe6cbe53ee72 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c)" = assets/manifest.json
+          run_gates() {
+            local tag="$1" before="$2" head="$3" tree="$4"
+            test "$(git rev-parse HEAD)" = "$head"
+            test "$(git rev-parse HEAD^{tree})" = "$tree"
+            git merge-base --is-ancestor "$before" HEAD
+            test "$(git cat-file -p HEAD | awk '/^parent / && !found {print $2; found=1}')" = "$before"
+            test -z "$(git status --porcelain --untracked-files=no)"
+            export GITHUB_SHA="$head" GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push
+            export GITHUB_EVENT_PATH="$PROOF_DIR/$tag-push.json"
+            jq -n --arg before "$before" --arg after "$head" '{ref:"refs/heads/main",repository:{full_name:"s010s/lowpoly-vault"},before:$before,after:$after}' > "$GITHUB_EVENT_PATH"
+            /usr/bin/time -p -o "$PROOF_DIR/$tag-install-seconds.txt" npm ci --ignore-scripts
+            export GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=
+            /usr/bin/time -p -o "$PROOF_DIR/$tag-tests-seconds.txt" node site/ci-code-tests.mjs | tee "$PROOF_DIR/$tag-code-tests.log"
+            /usr/bin/time -p -o "$PROOF_DIR/$tag-build-seconds.txt" npm run build:cloudflare
+            /usr/bin/time -p -o "$PROOF_DIR/$tag-delivery-seconds.txt" node --test site/ci-release-delivery-candidate.test.mjs
+            cp qa/candidate-delivery/report.json "$PROOF_DIR/$tag-candidate-delivery.json"
+            jq -e --arg sha "$head" '.status=="PASS" and .source_commit==$sha' "$PROOF_DIR/$tag-candidate-delivery.json" >/dev/null
+            jq -e --arg sha "$head" '.source_commit==$sha' dist-cloudflare/lowpoly-vault/release-build.json >/dev/null
+            find dist-cloudflare -type f -print0 | sort -z | xargs -0 -r sha256sum > "$PROOF_DIR/$tag-served-files.sha256"
+            wc -l "$PROOF_DIR/$tag-served-files.sha256"
+            sha256sum wrangler.jsonc | tee "$PROOF_DIR/$tag-config.sha256"
+            df -B1 "$WARM_DIR" | tee "$PROOF_DIR/$tag-disk.txt"
+            unset GIT_ALLOW_PROTOCOL GIT_NO_LAZY_FETCH
+          }
+          set -o pipefail
+          run_gates base 56c0f4964a5dc4b390755566740ebe6cbe53ee72 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c f47368dc6c1ebaa3657cc2646fae7fea89f1a4d1
+          /usr/bin/time -p -o "$PROOF_DIR/warm-ref-seconds.txt" git -c protocol.version=2 fetch --depth=3 --filter=blob:none --no-tags --no-recurse-submodules origin \
+            57834f6578cdec3358eed064824623951b1be662:refs/bench/warm
+          test "$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' git diff --name-only 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c 57834f6578cdec3358eed064824623951b1be662)" = .github/workflows/full-release-review.yml
+          test "$(git rev-parse 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c:package-lock.json)" = "$(git rev-parse 57834f6578cdec3358eed064824623951b1be662:package-lock.json)"
+          /usr/bin/time -p -o "$PROOF_DIR/warm-prefetch-seconds.txt" git show 57834f6578cdec3358eed064824623951b1be662:.github/workflows/full-release-review.yml > "$PROOF_DIR/next-readback.yml"
+          test "$(git hash-object "$PROOF_DIR/next-readback.yml")" = b084ef9e545f5386062b4ee09a1d0f1f249d0471
+          GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL='' /usr/bin/time -p -o "$PROOF_DIR/warm-switch-seconds.txt" git checkout --detach 57834f6578cdec3358eed064824623951b1be662
+          run_gates warm 39e52bb6dff22c6ee6ee3c65cd5ef919aaf5bf3c 57834f6578cdec3358eed064824623951b1be662 77d920ea958066792723b11a1afc688f95fb11a2
+          git count-objects -vH | tee "$PROOF_DIR/warm-objects.txt"
+          cat "$PROOF_DIR/"*-seconds.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: worker-warm-checkout-proof
+          path: ${{ env.PROOF_DIR }}/
+          if-no-files-found: error
