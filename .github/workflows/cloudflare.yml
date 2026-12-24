@@ -18,8 +18,53 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          filter: blob:none
           persist-credentials: false
+      - name: Fetch exact validation snapshots (no ancestral history)
+        shell: bash
+        run: |
+          set -euo pipefail
+          size=dfa8877b3a74959ce514c4c1dea93351d1a4f952
+          material=5255c1c99fe9c87864155ae6654fc91ec8e7cf5f
+          delivery=44a9d6a0c56920658369b374a0aa4b458e7845f0
+          # Explicitly retain promisor behavior for lazy reads of required old blobs.
+          git config --local remote.origin.promisor true
+          git config --local remote.origin.partialclonefilter blob:none
+          git fetch --no-tags --depth=1 --filter=blob:none origin \
+            "$size:refs/lpv-ci/size" \
+            "$material:refs/lpv-ci/material" \
+            "$delivery:refs/lpv-ci/delivery"
+          for label in size material delivery; do
+            s=${!label}
+            test "$(git rev-parse "$s^{commit}")" = "$s"
+            git show "$s:assets/manifest.json" | python3 -c 'import json,sys; x=json.load(sys.stdin); assert isinstance(x.get("assets"),list); assert sys.argv[1]=="delivery" or x["assets"]' "$label"
+          done
+          git ls-tree -r --name-only -z "$size" > /dev/null
+          git ls-tree -r --name-only -z "$material" > /dev/null
+          # Match changedPaths: PR base.sha, else push.before. Any unavailable or
+          # invalid event base remains its existing all-current-code-tests fallback.
+          event_base=$(python3 - <<'PY'
+          import json, os, re
+          try:
+              e = json.load(open(os.environ["GITHUB_EVENT_PATH"]))
+              b = (e.get("pull_request") or {}).get("base", {}).get("sha") or e.get("before")
+              if isinstance(b, str) and re.fullmatch("[0-9a-f]{40}", b) and int(b, 16):
+                  print(b)
+          except Exception:
+              pass
+          PY
+          )
+          if [ -n "$event_base" ]; then
+            if ! GIT_NO_LAZY_FETCH=1 git cat-file -e "$event_base^{commit}" 2>/dev/null || ! GIT_NO_LAZY_FETCH=1 git cat-file -e "$event_base^{tree}" 2>/dev/null; then
+              if ! git fetch --no-tags --depth=1 --filter=blob:none origin "$event_base:refs/lpv-ci/event-base"; then
+                echo "::warning::Event base unavailable; ci-code-tests retains its existing all-current-fixtures fallback if the diff is unavailable."
+              fi
+            fi
+          fi
+          git rev-parse HEAD
+          git show HEAD:assets/manifest.json > /dev/null
+          git show HEAD:site/public/gallery/resources.json > /dev/null
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.4'
