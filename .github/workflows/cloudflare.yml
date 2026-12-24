@@ -16,7 +16,22 @@ jobs:
       SITE_BASE: /lowpoly-vault/
       SITE_ORIGIN: https://leon-made-this.work
     steps:
-      - uses: actions/checkout@v4
+      - name: Bootstrap exact release manifests and closure helper
+        id: checkout_minimal
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            /assets/manifest.json
+            /site/public/gallery/resources.json
+            /scripts/lpv-release-checkout.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # If even the minimal checkout fails, use the original full checkout.
+      - name: Original full checkout fallback for bootstrap failure
+        if: steps.checkout_minimal.outcome != 'success'
+        uses: actions/checkout@v4
         with:
           fetch-depth: 1
           filter: blob:none
@@ -62,9 +77,41 @@ jobs:
               fi
             fi
           fi
+          # Only validated existing event base is passed to the closure helper.
+          if [ -n "$event_base" ] && GIT_NO_LAZY_FETCH=1 git cat-file -e "$event_base^{commit}" 2>/dev/null && GIT_NO_LAZY_FETCH=1 git cat-file -e "$event_base^{tree}" 2>/dev/null; then
+            printf 'LPV_EVENT_BASE=%s\n' "$event_base" >> "$GITHUB_ENV"
+          fi
           git rev-parse HEAD
           git show HEAD:assets/manifest.json > /dev/null
           git show HEAD:site/public/gallery/resources.json > /dev/null
+      - name: Materialize exact data-only closure or restore full original checkout
+        shell: bash
+        env:
+          MINIMAL_CHECKOUT_OUTCOME: ${{ steps.checkout_minimal.outcome }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          verify_full_checkout() {
+            if [ "$(git config --bool core.sparseCheckout || true)" = true ]; then
+              git sparse-checkout disable
+            fi
+            test "$(git config --bool core.sparseCheckout || true)" != true
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            # Prove no tracked worktree entries remain omitted. No partial fallback
+            # may reach the existing production tests/build or its deploy step.
+            python3 - <<'PY'
+          import subprocess
+          entries = subprocess.check_output(['git','ls-files','-t','-z']).split(b'\0')
+          assert not any(x.startswith(b'S ') for x in entries), 'Full checkout still has skip-worktree members'
+          assert not subprocess.check_output(['git','diff','--name-only','HEAD','--']).strip(), 'Full working tree differs from source'
+          PY
+            echo 'LPV_CHECKOUT_MODE=FULL_FALLBACK'
+          }
+          if [ "$MINIMAL_CHECKOUT_OUTCOME" = success ] && [ -n "${LPV_EVENT_BASE:-}" ] && git diff --quiet "$LPV_EVENT_BASE" "$GITHUB_SHA" -- scripts/lpv-release-checkout.py .github/workflows/cloudflare.yml && python3 -B scripts/lpv-release-checkout.py --repo "$GITHUB_WORKSPACE" --head "$GITHUB_SHA" --base "$LPV_EVENT_BASE" --out "$RUNNER_TEMP/lpv-release-closure"; then
+            echo 'LPV_CHECKOUT_MODE=SPARSE_EXACT_DATA_ONLY'
+          else
+            verify_full_checkout
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.4'
