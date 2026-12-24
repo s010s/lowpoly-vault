@@ -1,0 +1,169 @@
+name: Shadow exact full vs sparse release checkout (NO DEPLOY)
+# Isolated branch proof; no changes to existing cloudflare.yml.
+# Exact fixed merged source; dedicated branch push only.
+on:
+  push:
+    branches: [ci/lpv-checkout-shadow]
+permissions:
+  contents: read
+concurrency:
+  group: lpv-shadow-checkout-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: 'c1ad45b4e11282ef86c1c9d0903ae206373a52dd'
+  SITE_BASE: /lowpoly-vault/
+  SITE_ORIGIN: https://leon-made-this.work
+jobs:
+  build:
+    if: github.repository == 's010s/lowpoly-vault' && github.ref == 'refs/heads/ci/lpv-checkout-shadow'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        kind: [full, sparse]
+    steps:
+      - name: Validate requested fixed SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$SOURCE_SHA" = "c1ad45b4e11282ef86c1c9d0903ae206373a52dd"
+          date -u +%FT%TZ
+      - name: Checkout shadow harness only
+        uses: actions/checkout@v4
+        with:
+          path: harness
+          fetch-depth: 1
+          sparse-checkout: /scripts/lpv-checkout-shadow.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Checkout control (full original current snapshot, no ancestry)
+        if: matrix.kind == 'full'
+        uses: actions/checkout@v4
+        with:
+          path: source
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          filter: blob:none
+          persist-credentials: false
+      - name: Checkout experimental minimal current manifests
+        if: matrix.kind == 'sparse'
+        uses: actions/checkout@v4
+        with:
+          path: source
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 1
+          sparse-checkout: |
+            /assets/manifest.json
+            /site/public/gallery/resources.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          # checkout's filter option overrides sparse-checkout; omit it here.
+      - name: Fetch identical three validation snapshots and real first-parent base
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          date -u +%FT%TZ
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          size=dfa8877b3a74959ce514c4c1dea93351d1a4f952
+          material=5255c1c99fe9c87864155ae6654fc91ec8e7cf5f
+          delivery=44a9d6a0c56920658369b374a0aa4b458e7845f0
+          git config --local remote.origin.promisor true
+          git config --local remote.origin.partialclonefilter blob:none
+          git fetch --no-tags --depth=1 --filter=blob:none origin \
+            "$size:refs/lpv-ci/size" "$material:refs/lpv-ci/material" "$delivery:refs/lpv-ci/delivery"
+          for label in size material delivery; do
+            s=${!label}
+            test "$(git rev-parse "$s^{commit}")" = "$s"
+            git show "$s:assets/manifest.json" | python3 -c 'import json,sys; x=json.load(sys.stdin); assert isinstance(x.get("assets"),list); assert sys.argv[1]=="delivery" or x["assets"]' "$label"
+          done
+          git ls-tree -r --name-only -z "$size" > /dev/null
+          git ls-tree -r --name-only -z "$material" > /dev/null
+          BASE_SHA=$(git cat-file -p "$SOURCE_SHA" | awk '/^parent / && !seen++ {print $2}')
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          if ! GIT_NO_LAZY_FETCH=1 git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || ! GIT_NO_LAZY_FETCH=1 git cat-file -e "$BASE_SHA^{tree}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 --filter=blob:none origin "$BASE_SHA:refs/lpv-ci/event-base"
+          fi
+          test "$(git rev-parse "$BASE_SHA^{commit}")" = "$BASE_SHA"
+          printf 'BASE_SHA=%s\n' "$BASE_SHA" >> "$GITHUB_ENV"
+          # Reproduce the true tested main-commit push diff, not the unrelated
+          # push that introduced this isolated test harness.
+          printf '{"before":"%s"}\n' "$BASE_SHA" > "$RUNNER_TEMP/lpv-shadow-push-event.json"
+          git show "$SOURCE_SHA:assets/manifest.json" >/dev/null
+          git show "$SOURCE_SHA:site/public/gallery/resources.json" >/dev/null
+      - name: Materialize and verify exact active closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 harness/scripts/lpv-checkout-shadow.py prepare \
+            --repo "$GITHUB_WORKSPACE/source" --head "$SOURCE_SHA" --base "$BASE_SHA" \
+            --kind "${{ matrix.kind }}" --out "$RUNNER_TEMP/lpv-shadow-proof"
+          date -u +%FT%TZ
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Install exact dependencies as production does
+        working-directory: source
+        run: npm ci --ignore-scripts
+      - name: Test changed application code (true prior event base)
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          GITHUB_EVENT_PATH="$RUNNER_TEMP/lpv-shadow-push-event.json" GITHUB_EVENT_NAME=push GITHUB_SHA="$SOURCE_SHA" \
+            node site/ci-code-tests.mjs | tee "$RUNNER_TEMP/lpv-shadow-proof/code-tests.log"
+      - name: All existing integration gates and actual full site build
+        working-directory: source
+        run: npm run build:cloudflare
+      - name: Existing local built delivery verifier
+        working-directory: source
+        run: node --test site/ci-release-delivery-candidate.test.mjs
+      - name: Seal every actual staged delivery file, all formal download routes and gate report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 harness/scripts/lpv-checkout-shadow.py report \
+            --repo "$GITHUB_WORKSPACE/source" --head "$SOURCE_SHA" --base "$BASE_SHA" \
+            --kind "${{ matrix.kind }}" --out "$RUNNER_TEMP/lpv-shadow-proof"
+      - name: Upload proof metadata only (not dist and never secrets)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow-${{ matrix.kind }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/lpv-shadow-proof/
+          if-no-files-found: error
+          retention-days: 2
+  compare:
+    needs: build
+    if: github.repository == 's010s/lowpoly-vault' && github.ref == 'refs/heads/ci/lpv-checkout-shadow'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: harness
+          fetch-depth: 1
+          sparse-checkout: /scripts/lpv-checkout-shadow.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: shadow-full-${{ github.run_id }}
+          path: proof-full
+      - uses: actions/download-artifact@v4
+        with:
+          name: shadow-sparse-${{ github.run_id }}
+          path: proof-sparse
+      - name: Decide with exact complete staged output and gate parity
+        run: |
+          python3 harness/scripts/lpv-checkout-shadow.py compare \
+            --full proof-full --sparse proof-sparse --out proof-comparison
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shadow-comparison-${{ github.run_id }}
+          path: proof-comparison/
+          if-no-files-found: ignore
+          retention-days: 7
