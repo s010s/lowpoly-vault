@@ -84,13 +84,52 @@ jobs:
           git rev-parse HEAD
           git show HEAD:assets/manifest.json > /dev/null
           git show HEAD:site/public/gallery/resources.json > /dev/null
-      - name: Materialize exact data-only closure or restore full original checkout
+      - name: Select and materialize exact data-only closure
+        id: closure_select
+        timeout-minutes: 30
         shell: bash
         env:
           MINIMAL_CHECKOUT_OUTCOME: ${{ steps.checkout_minimal.outcome }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          select_mode() {
+            printf 'mode=%s\n' "$1" >> "$GITHUB_OUTPUT"
+            printf 'LPV_CLOSURE_RESULT mode=%s reason=%s\n' "$1" "$2"
+          }
+          if [ "$MINIMAL_CHECKOUT_OUTCOME" != success ]; then
+            select_mode full bootstrap_failed; exit 0
+          elif [ -z "${LPV_EVENT_BASE:-}" ]; then
+            select_mode full event_base_unavailable; exit 0
+          fi
+          rc=0
+          git diff --quiet "$LPV_EVENT_BASE" "$GITHUB_SHA" -- scripts/lpv-release-checkout.py .github/workflows/cloudflare.yml || rc=$?
+          case "$rc" in
+            0) ;;
+            1) select_mode full checkout_logic_changed; exit 0 ;;
+            *) echo "::error::Cannot classify release checkout inputs (git diff rc=$rc)"; exit "$rc" ;;
+          esac
+          rc=0
+          python3 -u -B scripts/lpv-release-checkout.py --repo "$GITHUB_WORKSPACE" --head "$GITHUB_SHA" --base "$LPV_EVENT_BASE" --out "$RUNNER_TEMP/lpv-release-closure" || rc=$?
+          case "$rc" in
+            0) select_mode sparse exact_proof_passed ;;
+            20) select_mode full helper_rejected_sparse_proof ;;
+            21) select_mode full non_data_change ;;
+            *) echo "::error::Release closure interrupted or infrastructure failed (rc=$rc); not falling back"; exit "$rc" ;;
+          esac
+      - name: Verify selected checkout or restore complete original checkout
+        if: success()
+        timeout-minutes: 60
+        env:
+          SELECTED_MODE: ${{ steps.closure_select.outputs.mode }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$SELECTED_MODE" in
+            sparse) echo 'LPV_CHECKOUT_MODE=SPARSE_EXACT_DATA_ONLY'; exit 0 ;;
+            full) echo 'LPV_CLOSURE_PHASE=full_restore_begin' ;;
+            *) echo '::error::No verified checkout selection'; exit 1 ;;
+          esac
           verify_full_checkout() {
             if [ "$(git config --bool core.sparseCheckout || true)" = true ]; then
               git sparse-checkout disable
@@ -107,11 +146,7 @@ jobs:
           PY
             echo 'LPV_CHECKOUT_MODE=FULL_FALLBACK'
           }
-          if [ "$MINIMAL_CHECKOUT_OUTCOME" = success ] && [ -n "${LPV_EVENT_BASE:-}" ] && git diff --quiet "$LPV_EVENT_BASE" "$GITHUB_SHA" -- scripts/lpv-release-checkout.py .github/workflows/cloudflare.yml && python3 -B scripts/lpv-release-checkout.py --repo "$GITHUB_WORKSPACE" --head "$GITHUB_SHA" --base "$LPV_EVENT_BASE" --out "$RUNNER_TEMP/lpv-release-closure"; then
-            echo 'LPV_CHECKOUT_MODE=SPARSE_EXACT_DATA_ONLY'
-          else
-            verify_full_checkout
-          fi
+          verify_full_checkout
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.4'
