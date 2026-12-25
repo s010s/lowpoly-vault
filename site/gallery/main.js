@@ -68,6 +68,8 @@ let stageNoticeKind=null,compareLoadKind=null,compareError=false,mobile3DActive=
 let zipController=null,zipVersion=0,integrityBlocked=false,filterHistoryPushed=false,focusSearchAfterReturn=false;
 let orbitDragging=false,orbitStart=null,orbitReleaseTimer=0,orbitWheelTimer=0;
 const cameraStepper=createDiscreteCameraStepper(()=>renderer,{reduced});
+$('#auto-turn')?.addEventListener('click',()=>{if(currentReady&&renderer){renderer.setAutoTurn(!renderer.autoTurn);syncStageTools();}});
+const turnMedia=matchMedia('(prefers-reduced-motion: reduce)');turnMedia.addEventListener('change',syncStageTools);
 function setWorkspaceOrbiting(active){
  const ws=$('.workspace');if(!ws)return;
  if(active)ws.dataset.orbiting='true';else delete ws.dataset.orbiting;
@@ -84,7 +86,9 @@ function cancelGalleryZip(){
  if(btn){btn.removeAttribute('aria-busy');btn.disabled=integrityBlocked;const label=btn.querySelector('[data-en]');if(label)label.textContent=label.dataset[state.lang];}
 }
 const detailPosterCache=new Map(),DETAIL_POSTER_CACHE_LIMIT=16;
-const thumbnails=new ThumbnailQueue();let warmPosterTimer=0,hasBrowsed=false;
+// A hung image never owns a waiting hover session, timer, or GLB request.
+ // Completion wakes the current pointer only; leaving/scrolling cancels intent.
+const thumbnails=new ThumbnailQueue({onVisibleSettled:()=>{hover.refresh();schedulePosterWarmup();}});let warmPosterTimer=0,hasBrowsed=false;
 function setWheelPosition(value){collectionScroll=Math.max(0,value);if(!wheel.clientHeight)return;wheel.scrollTop=collectionScroll;programmaticPosition=wheel.scrollTop;collectionScroll=wheel.scrollTop;}
 const wheel=$('#wheel'),slots=$('#slots'),stage=$('#detail'),title=$('#title'),SLOT=128;
 const guides=new WheelGuides({wheel,slots,wrap:$('.wheel-wrap'),left:$('.focus-guide-left'),right:$('.focus-guide-right')});
@@ -166,7 +170,7 @@ matchMedia('(max-width:760px)').addEventListener('change',()=>{
   syncMobileChrome();
  }
 });
-function disposeUI(){++selectionVersion;cancelPosterWarmup();removeResizeGuard();clearWorkspaceOrbiting();cameraStepper.cancel();cancelGalleryZip();mobileIntent.clear();phoneContinuity.stop();stagePoster.clear();wheelContinuity.stop();hover.clear();thumbnails.clear();clearTimeout(warmPosterTimer);clearTimeout(searchTimer);clearTimeout(toastTimer);guides.dispose();ui.dispose();}
+function disposeUI(){turnMedia.removeEventListener('change',syncStageTools);++selectionVersion;cancelPosterWarmup();removeResizeGuard();clearWorkspaceOrbiting();cameraStepper.cancel();cancelGalleryZip();mobileIntent.clear();phoneContinuity.stop();stagePoster.clear();wheelContinuity.stop();hover.clear();thumbnails.clear();clearTimeout(warmPosterTimer);clearTimeout(searchTimer);clearTimeout(toastTimer);guides.dispose();ui.dispose();}
 let indexedResults,wheelPositions;
 function wheelTargets(){
  if(indexedResults!==state.results){
@@ -200,11 +204,11 @@ function warmDetailPoster(asset,{priority='low'}={}){
 }
 function schedulePosterWarmup(delay=120){
  clearTimeout(warmPosterTimer);
- if(!currentReady||mobile()||document.hidden||settler.state!=='idle'||!wheel.clientHeight||navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType))return;
+ if(!currentReady||!thumbnails.visibleSettled()||mobile()||document.hidden||settler.state!=='idle'||!wheel.clientHeight||navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType))return;
  warmPosterTimer=setTimeout(warmDetailPosters,delay);
 }
 function warmDetailPosters(){
- if(!currentReady||mobile()||document.hidden||settler.state!=='idle'||!wheel.clientHeight||navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType))return;
+ if(!currentReady||!thumbnails.visibleSettled()||mobile()||document.hidden||settler.state!=='idle'||!wheel.clientHeight||navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType))return;
  const centerIndex=wheel.scrollTop/SLOT,half=Math.ceil(wheel.clientHeight/(SLOT*2))+1;
  const start=Math.max(0,Math.floor(centerIndex-half)),end=Math.min(state.results.length-1,Math.ceil(centerIndex+half));
  const ranked=[];
@@ -232,6 +236,7 @@ function toast(message,{actionLabel=null,onAction=null,duration=2800}={}){
 function syncStageTools(){
  const tools=$('#stage-tools');
  const hideMobileTools=mobile()&&!mobile3DActive;
+ const turn=$('#auto-turn');if(turn){turn.hidden=mobile()||reduced()||!currentReady;turn.disabled=!currentReady;turn.setAttribute('aria-pressed',String(renderer?.autoTurn!==false));}
  tools.hidden=hideMobileTools||!state.selected;
  $('#wireframe').disabled=!currentReady;
  const showReset=Boolean(currentReady&&renderer?.dirty);
@@ -392,7 +397,7 @@ function measure(){
 const hover=new HoverIntent({
  hit:point=>hoverRowAt(document,wheel,slots,point),
  enabled:()=>!document.hidden&&!reduced()&&!wheelContinuity.active&&matchMedia('(hover:hover) and (pointer:fine)').matches,
- ready:()=>currentReady&&!!renderer, idle:()=>settler.state==='idle',
+ ready:()=>currentReady&&!!renderer&&thumbnails.visibleSettled(), idle:()=>settler.state==='idle',
  create:row=>{
   const asset=state.results.find(asset=>asset.id===row.dataset.id),host=row.querySelector('.slot-image');
   if(asset&&typeof warmDetailPoster==='function')warmDetailPoster(asset);
@@ -490,6 +495,7 @@ function renderWheel(){
  // Pure geometric visibility eliminates write-then-read getBoundingClientRect reflow during scroll.
  const visible=rendered.sort((a,b)=>Math.abs(a.index-centerIndex)-Math.abs(b.index-centerIndex));
  thumbnails.update(visible.map(({img,index})=>({image:img,url:poster(state.results[index],{wheel:true}),fallback:urlAsset(state.results[index].preview)})));
+ if(!thumbnails.visibleSettled())hover.pause();
  synchronizeThumbnailPlaceholders(all('.thumbnail-placeholder-cube'));
  schedulePosterWarmup(120);
  $('.wheel-wrap').dataset.empty=String(!state.results.length);
@@ -1293,7 +1299,7 @@ if(missingInitialModel){
  saveCurrentHistory();
 }
 function initializeRenderer(DetailRenderer){
- renderer=new DetailRenderer($('#detail'),undefined,{playIdle:true});
+ renderer=new DetailRenderer($('#detail'),undefined,{playIdle:true,autoTurn:true});
  renderer.wire=getStoredWireframe();
  renderer.onDirtyChange=()=>syncStageTools();
  renderer.onReferenceStateChange=(status,kind)=>{

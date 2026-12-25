@@ -57,3 +57,15 @@ try{
  }
 }finally{for(const key of globalNames){if(savedGlobals[key]===undefined)delete globalThis[key];else globalThis[key]=savedGlobals[key];}}
 console.log('Thumbnail reveal cleanup: opacity end/cancel, hover interruption, bounded missing-event/missing-API fallback, API-less transition events and cached/reduced no-transition paths settle without renderer changes.');
+
+// The gate covers the current visible batch (including decode), never stale rows or a GLB.
+let settledNotices=0;
+const priority=new ThumbnailQueue({onVisibleSettled:()=>settledNotices++,setTimer:fn=>{timers.set(++next,fn);return next;},clearTimer:id=>timers.delete(id)});
+const held=item('held'),broken=item('broken'),displaced=item('displaced');let done;
+held.image.decode=()=>new Promise(resolve=>{done=resolve;});
+priority.update([held,broken,displaced]);assert.equal(priority.visibleSettled(),false);tick();
+held.image.onload();broken.image.onerror();broken.image.onerror();
+priority.update([held,broken]);assert.equal(priority.visibleSettled(),false);assert.equal(settledNotices,0);
+done();await Promise.resolve();assert.equal(priority.visibleSettled(),true);assert.equal(settledNotices,1);
+priority.update([held,broken]);assert.equal(settledNotices,1);priority.clear();
+console.log('Visible batch: decoded success + settled failure, no stale row dependency or duplicate wake.');

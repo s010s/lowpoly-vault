@@ -16,13 +16,26 @@ export function narrowIdleShift(view,width,height){
  const edge=Math.max(0,Math.min(.0125,(.2625*height-.25*width)/Math.min(width,height)));
  return shift*(1-edge/.06);
 }
+// Presentation only: keep archived poster recipes and non-interactive callers
+// unchanged. World-up yaw preserves support heights, the inspection camera,
+// authored transforms and the independent GLB animation mixer.
+const turnAxis=new THREE.Vector3(0,1,0),turnStep=new THREE.Quaternion();
+const turnSpeed=Math.PI/36,turnDelay=900,turnRamp=650,quietMs=1600;
 export class DesktopIdleRenderer extends DetailRenderer {
  constructor(host,onChange,options={}){
   super(host,onChange,options);
   this.playIdle=options.playIdle===true;
   this.phone=matchMedia('(max-width:760px)');
   this.lastPlaybackTick=null;
+  this.autoTurn=options.autoTurn===true;this.turnPointers=new Set();this.turnAfter=0;
+  this.turnDown=e=>{this.turnPointers.add(e.pointerId);this.pauseTurn();};
+  this.turnUp=e=>{if(this.turnPointers.delete(e.pointerId))this.pauseTurn();};
+  this.turnKey=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','r','R','+','-','='].includes(e.key))this.pauseTurn();};
+  host.addEventListener('pointerdown',this.turnDown,{passive:true});
+  for(const key of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(key,this.turnUp,true);
+  host.addEventListener('keydown',this.turnKey,true);
   this.playbackInputsChanged=()=>{
+   this.turnPointers.clear();this.turnAfter=performance.now()+turnDelay;
    if(reduced()||this.phone.matches)this.detail.idle?.rewind();
    this.syncPlayback();this.draw();
   };
@@ -73,22 +86,55 @@ export class DesktopIdleRenderer extends DetailRenderer {
   super.detach(view);
  }
  disposeRoot(root){disposeSkeletons(root);super.disposeRoot(root);}
- async select(asset,options){const painted=await super.select(asset,options);this.syncPlayback();return painted;}
+ async select(asset,options){
+  this.turnPointers?.clear();
+  const painted=await super.select(asset,options);
+  if(painted){this.turnAfter=performance.now()+turnDelay;this.lastPlaybackTick=null;}
+  this.syncPlayback();return painted;
+ }
+ pauseTurn(){this.turnAfter=performance.now()+quietMs;this.syncPlayback();}
+ setAutoTurn(value){this.autoTurn=Boolean(value);this.turnAfter=performance.now()+turnDelay;this.syncPlayback();}
+ zoom(factor){this.pauseTurn();return super.zoom(factor);}
+ rotate(azimuth,elevation){this.pauseTurn();return super.rotate(azimuth,elevation);}
+ reset(){this.pauseTurn();return super.reset();}
  suspend(){super.suspend();this.syncPlayback();}
  stopHover(){super.stopHover();this.syncPlayback();}
- draw(hoverOnly=false){super.draw(hoverOnly);if(this.phone)this.syncPlayback();}
+ draw(hoverOnly=false){
+  super.draw(hoverOnly);if(!this.phone)return;
+  if(this.stats.cameraTransition||this.referenceAnimation){
+   // Both transitions clear their flags *after* their last draw. Recheck in
+   // that same turn, without spinning a parallel RAF while a static asset waits.
+   if(!this.transitionSync){this.transitionSync=true;queueMicrotask(()=>{this.transitionSync=false;this.syncPlayback();});}
+  }else this.syncPlayback();
+ }
+ compare(...args){
+  const result=super.compare(...args);this.syncPlayback();
+  // A failed reference download may restore the single view without a draw.
+  const token=this.referenceToken;
+  if(result&&this.referenceReady)this.referenceReady.then(()=>{if(token===this.referenceToken)this.syncPlayback();});
+  return result;
+ }
  animateHover(){
   if(!this.hover?.model||reduced())return;
   this.hover.turnStarted=performance.now();this.syncPlayback();
  }
  playbackState(){
   const active=!document.hidden&&!this.lost&&this.visible!==false&&!reduced();
-  const detail=!!(active&&this.playIdle&&!this.phone?.matches&&this.detail.idle&&this.stats.detailStatus==='ready');
+  const ready=active&&this.playIdle&&!this.inPlace&&!this.phone?.matches&&this.stats.detailStatus==='ready';
+  const idle=!!(active&&this.playIdle&&!this.phone?.matches&&this.detail.idle&&this.stats.detailStatus==='ready');
+  const eligible=!!(ready&&this.autoTurn&&this.detail.orientation&&!this.turnPointers?.size&&!this.comparison&&!this.referenceAnimation&&!this.stats.cameraTransition);
+  const remaining=eligible?Math.max(0,(this.turnAfter||0)-performance.now()):0,turn=eligible&&!remaining;
+  const detail=idle||turn;
   const hover=!!(active&&this.hover?.host?.isConnected&&this.hover.turnStarted!=null);
-  return {detail,hover};
+  return {detail,idle,turn,hover,remaining};
  }
  syncPlayback(){
-  const {detail,hover}=this.playbackState();
+  if(this.playbackDisposed)return;
+  const {detail,hover,remaining}=this.playbackState(),wake=remaining?this.turnAfter:0;
+  if(wake!==(this.turnWakeAt||0)){
+   clearTimeout(this.turnTimer);this.turnWakeAt=wake;
+   if(wake)this.turnTimer=setTimeout(()=>{this.turnWakeAt=0;this.syncPlayback();},Math.ceil(remaining));
+  }
   if(!detail&&!hover){
    if(this.playbackFrame)cancelAnimationFrame(this.playbackFrame);
    this.playbackFrame=0;this.lastPlaybackTick=null;return;
@@ -99,7 +145,16 @@ export class DesktopIdleRenderer extends DetailRenderer {
    if(!state.detail&&!state.hover){this.lastPlaybackTick=null;return;}
    const dt=this.lastPlaybackTick==null?0:Math.max(0,(now-this.lastPlaybackTick)/1000);
    this.lastPlaybackTick=now;
-   if(state.detail)this.detail.idle.advance(dt);
+   if(state.idle)this.detail.idle.advance(dt);
+   if(state.turn&&now>this.turnAfter){
+    const elapsed=(now-this.turnAfter)/1000,step=Math.min(dt>.75?.20:dt,elapsed);
+    // Integrate the rate ramp with elapsed time, not assumed frames/second.
+    // A very slow foreground device must still turn; cap a stalled frame at
+    // one degree instead of skipping every frame. Hidden time is discarded.
+    const ramp=turnRamp/1000,integral=t=>t<ramp?t*t/(2*ramp):t-ramp/2;
+    const angle=turnSpeed*(integral(elapsed)-integral(elapsed-step));
+    if(angle>0)this.detail.orientation.quaternion.premultiply(turnStep.setFromAxisAngle(turnAxis,angle)).normalize();
+   }
    if(state.hover){
     const h=this.hover,angle=previewTurnAngle((now-h.turnStarted)/1000);
     if(this.playIdle&&!this.phone.matches)h.idle?.advance(Math.min(dt,Math.max(0,(now-h.turnStarted)/1000)));
@@ -145,6 +200,10 @@ export class DesktopIdleRenderer extends DetailRenderer {
   throw new Error('Right detail could not satisfy its reviewed safe margin');
  }
  dispose(){
+  this.playbackDisposed=true;clearTimeout(this.turnTimer);if(this.playbackFrame)cancelAnimationFrame(this.playbackFrame);this.playbackFrame=0;
+  this.host.removeEventListener('pointerdown',this.turnDown);
+  for(const key of ['pointerup','pointercancel','lostpointercapture'])window.removeEventListener(key,this.turnUp,true);
+  this.host.removeEventListener('keydown',this.turnKey,true);
   this.phone.removeEventListener('change',this.playbackInputsChanged);
   this.motion.removeEventListener('change',this.playbackInputsChanged);
   document.removeEventListener('visibilitychange',this.playbackInputsChanged);

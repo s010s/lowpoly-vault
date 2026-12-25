@@ -111,7 +111,7 @@ await test('actual main pointer wiring and choose ready callback recover the sel
   validDetailPresentation,detailScreenFrame,canonicalEntrancePlan:()=>({opening:null,canonicalFirst:false}),hasCanonicalDetail:()=>false,
   phoneContinuity:{fromWheel:()=>null,stop(){},travel(){}},wheelContinuity:{stop(){}},stagePoster:{frame:()=>null,clear(){}},mobileIntent:{clear(){},bind(){},cancel(){}},wheelArtwork:()=>null,
   detailHeadingLayout:{apply(){},refresh(){}},createDetailHeadingLayout:()=>({apply(){},refresh(){}}),title:{textContent:'',focus(){}},stage:$('#detail'),
-  showModelWorkspace(){},cancelPosterWarmup(){},thumbnails:{clear(){}},cancelGalleryZip(){},integrityBlocked:false,assetSummaryLine:()=>'Geology',syncMetricCard(){},setDownloadsDisabled(){},setStageNotice(){},syncMobileChrome(){},stageNoticeKind:null,compareLoadKind:null,compareError:false,mobile3DActive:false,getStoredWireframe:()=>false,
+  showModelWorkspace(){},cancelPosterWarmup(){},thumbnails:{settled:false,visibleSettled(){return this.settled;},clear(){}},cancelGalleryZip(){},integrityBlocked:false,assetSummaryLine:()=>'Geology',syncMetricCard(){},setDownloadsDisabled(){},setStageNotice(){},syncMobileChrome(){},stageNoticeKind:null,compareLoadKind:null,compareError:false,mobile3DActive:false,getStoredWireframe:()=>false,
   infoContent(){},renderSummary(){},renderWheel(){},syncMobileView(){},mobile:()=>false,short:()=> 'A',
   t:en=>en,urlAsset:value=>value,$,cancelSelectedPoster:null,poster:()=>'',URL,location:{href:'https://example.test/models/'},
   setTimeout:()=>0,clearTimeout(){}});
@@ -122,7 +122,9 @@ await test('actual main pointer wiring and choose ready callback recover the sel
  const move=(x=50,type='mouse')=>document.dispatchEvent(Object.assign(new Event('pointermove'),{clientX:x,clientY:50,pointerType:type}));
  move();const choice=vm.runInContext("choose('a',{center:true})",context);assert.equal(timers.size,0);
  if(!loads.length)await choice;assert.equal(loads.length,1,'actual choose reaches renderer selection');
- loads[0].resolve(true);await choice;assert.equal($('#detail-poster').style.transform,undefined);assert.equal($('#detail-poster').dataset.presentationFrame,undefined);assert.equal(timers.size,1,'real choose readiness retries retained pointer');
+ loads[0].resolve(true);await choice;assert.equal($('#detail-poster').style.transform,undefined);assert.equal($('#detail-poster').dataset.presentationFrame,undefined);assert.equal(timers.size,0,'ready detail must not start hover over undecoded visible thumbnails');
+ context.thumbnails.settled=true;vm.runInContext('hover.refresh()',context);
+ assert.equal(timers.size,1,'visible batch completion retries the retained pointer');
  for(const fn of timers.values())fn();timers.clear();assert.equal(previews.length,1);previews[0].resolve(true);await flush();assert.equal(renderer.animations,1);
  assert.ok(renderer.hover);document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));assert.equal(renderer.hover,null);
  document.hidden=false;document.dispatchEvent(new Event('visibilitychange'));assert.equal(timers.size,0);
