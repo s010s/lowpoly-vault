@@ -140,19 +140,15 @@ export function createStagePoster(stage, reduced, mobile) {
     // Motion is optional: reduced-motion, missing WAAPI, or an unavailable
     // layout must still reveal the decoded image and retire the bridge.
     const canAnimate = !reduced() && typeof poster.canvas.animate === 'function' && typeof image.animate === 'function';
-    if (poster.sameSource) {
-      // Exact 1:1 pixel match between low-res wheel.webp and high-res detail.webp:
-      // never move or scale; purely sharpen in place without alpha dip.
+    const swap = () => {
+      // Both images carry premultiplied ground shadows. Even perfectly
+      // registered artwork gets darker if one RGBA poster fades over the other.
+      // The HD image has decoded: swap owners in the same JS turn, before paint.
+      if (current !== poster || !image.isConnected) return;
       image.style.visibility = 'visible';
-      if (canAnimate) {
-        try {
-          poster.revealAnimation = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, easing: MOTION.easeStandard, id: animationId + 'poster-in' });
-          await poster.revealAnimation.finished.catch(() => {});
-        } catch {}
-      }
-      if (current === poster) clear();
-      return;
-    }
+      clear();
+    };
+    if (poster.sameSource) { swap(); return; }
     if (canAnimate && poster.samePose) {
       const target = imageFrame(image, { includeHidden: true });
       const source = target ? frame(poster.id) : null;
@@ -180,28 +176,17 @@ export function createStagePoster(stage, reduced, mobile) {
       if (current === poster) clear();
       return;
     }
-    if (canAnimate) {
+    if (canAnimate && !poster.samePose) {
+      // Preserve legacy different-camera choreography. Complementary weights
+      // avoid the unattenuated second shadow of the aligned-poster path.
       image.style.visibility = 'visible';
       try {
-        if (poster.samePose) {
-          // Keep the aligned wheel raster solid underneath while HD detail.png fades in on top
-          // so silhouette alpha never dips mid-crossfade.
-          poster.revealAnimation = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: MOTION.easeStandard, id: animationId + 'poster-in' });
-          await poster.revealAnimation.finished.catch(() => {});
-        } else {
-          // Different camera elevation (e.g. 40° flat thumbnail → 23.3° stage): smooth cross-dissolve.
-          poster.revealAnimation = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: MOTION.easeStandard, id: animationId + 'poster-in' });
-          const outAnim = poster.canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: MOTION.easeStandard, fill: 'forwards', id: animationId + 'poster-out' });
-          poster.animation = outAnim;
-          await Promise.allSettled([poster.revealAnimation.finished, outAnim.finished]);
-        }
+        poster.revealAnimation = image.animate([{opacity:0},{opacity:1}], {duration:220,easing:MOTION.easeStandard,id:animationId+'poster-in'});
+        poster.animation = poster.canvas.animate([{opacity:1},{opacity:0}], {duration:220,easing:MOTION.easeStandard,fill:'forwards',id:animationId+'poster-out'});
+        await Promise.allSettled([poster.revealAnimation.finished,poster.animation.finished]);
       } catch {}
-      if (current === poster) clear();
-      return;
     }
-    // Reduced-motion or non-WAAPI fallback: immediate single-paint swap.
-    image.style.visibility = 'visible';
-    clear();
+    swap();
   }
   return { prepare, frame, restore, reveal, clear };
 }

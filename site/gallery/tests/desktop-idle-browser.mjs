@@ -72,25 +72,30 @@ async function sample({id,sha256,expected}){
     expected==='static'||!matchMedia('(prefers-reduced-motion: reduce)').matches,'Motion preference differs from this case');
  const root=view.authoredRoot,readPixels=detailPixels(r),camera=()=>[
    ...view.camera.position.toArray(),...view.camera.quaternion.toArray(),view.camera.zoom,...view.camera.projectionMatrix.elements,
-   ...view.orientation.quaternion.toArray(),...view.model.position.toArray(),...view.model.quaternion.toArray()
+   ...view.model.position.toArray(),...view.model.quaternion.toArray()
  ];
+ const startTurn=view.orientation.quaternion.clone();
  const startPose=pose(root),startCamera=camera(),startPixels=readPixels(),frames=r.stats.frames;
- let movement=0,cameraDrift=0,pixels=0;
+ let movement=0,turn=0,cameraDrift=0,pixels=0;
  for(let i=0;i<9;i++){
    await delay(190);
    requireState(!document.hidden&&r.visible&&view.authoredRoot===root,'Stage lost foreground or its model changed');
-   movement=Math.max(movement,delta(startPose,pose(root)));cameraDrift=Math.max(cameraDrift,delta(startCamera,camera()));
+   turn=Math.max(turn,startTurn.angleTo(view.orientation.quaternion));
+  movement=Math.max(movement,delta(startPose,pose(root)));cameraDrift=Math.max(cameraDrift,delta(startCamera,camera()));
    pixels=Math.max(pixels,changedPixels(startPixels,readPixels()));
  }
  const draws=r.stats.frames-frames;
- requireState(cameraDrift<1e-7,'Camera or inspection pose drifted during idle');
+ requireState(cameraDrift<1e-7,'The camera or floor-relative layout moved during idle');
+ if(expected!=='reduced')requireState(r.autoTurn&&turn>1e-4,'With Auto-rotate enabled the inspection pivot must slowly turn');
  if(expected==='idle'){
    requireState(movement>1e-7&&pixels>0&&draws>=2,'Idle must move the actual model and visibly change the right-hand canvas');
+ }else if(expected==='static'){
+   requireState(movement<1e-7&&pixels>0&&draws>=2,'Static source pose must stay fixed while the exhibit slowly turns');
  }else{
-   requireState(movement<1e-7&&pixels===0,'A static or reduced-motion specimen moved');
+   requireState(movement<1e-7&&turn<1e-7&&pixels===0,'A reduced-motion specimen moved');
    requireState(draws<4,'A still detail kept redrawing without interaction');
  }
- return {id,sha256,expected,clip:clip||null,draws,frameWindow:await frameWindow(r),maxPoseChange:movement,maxCameraDrift:cameraDrift,maxChangedPixels:pixels};
+ return {id,sha256,expected,clip:clip||null,draws,frameWindow:await frameWindow(r),maxPoseChange:movement,turnRadians:turn,maxCameraDrift:cameraDrift,maxChangedPixels:pixels};
 }
 export async function checkDesktopIdle({id,sha256,expected,switchTo}){
  const ui=window.__preview;
