@@ -99,8 +99,8 @@ export class DesktopIdleRenderer extends DetailRenderer {
  reset(){this.pauseTurn();return super.reset();}
  suspend(){super.suspend();this.syncPlayback();}
  stopHover(){super.stopHover();this.syncPlayback();}
- draw(hoverOnly=false){
-  super.draw(hoverOnly);if(!this.phone)return;
+ draw(hoverOnly=false,animationFrame=false){
+  super.draw(hoverOnly,animationFrame);if(!this.phone)return;
   if(this.stats.cameraTransition||this.referenceAnimation){
    // Both transitions clear their flags *after* their last draw. Recheck in
    // that same turn, without spinning a parallel RAF while a static asset waits.
@@ -147,10 +147,12 @@ export class DesktopIdleRenderer extends DetailRenderer {
    this.lastPlaybackTick=now;
    if(state.idle)this.detail.idle.advance(dt);
    if(state.turn&&now>this.turnAfter){
-    const elapsed=(now-this.turnAfter)/1000,step=Math.min(dt>.75?.20:dt,elapsed);
+    const elapsed=(now-this.turnAfter)/1000,step=Math.min(dt,.20,elapsed);
     // Integrate the rate ramp with elapsed time, not assumed frames/second.
-    // A very slow foreground device must still turn; cap a stalled frame at
-    // one degree instead of skipping every frame. Hidden time is discarded.
+    // Keep the normal five degrees/second at >=5 FPS. On a slower foreground
+    // device, bound each *presented* yaw step to one degree continuously:
+    // there must not be a 3.7-degree step just before a 750ms threshold.
+    // The independent authored Idle above consumes the full real elapsed dt.
     const ramp=turnRamp/1000,integral=t=>t<ramp?t*t/(2*ramp):t-ramp/2;
     const angle=turnSpeed*(integral(elapsed)-integral(elapsed-step));
     if(angle>0)this.detail.orientation.quaternion.premultiply(turnStep.setFromAxisAngle(turnAxis,angle)).normalize();
@@ -160,7 +162,7 @@ export class DesktopIdleRenderer extends DetailRenderer {
     if(this.playIdle&&!this.phone.matches)h.idle?.advance(Math.min(dt,Math.max(0,(now-h.turnStarted)/1000)));
     h.model.rotation.y=angle;h.effect?.rotate(angle);this.stats.hoverAngle=angle;
    }
-   this.draw(!state.detail);this.syncPlayback();
+   this.draw(!state.detail,true);this.syncPlayback();
   });
  }
  resizeCamera(view,width,height){

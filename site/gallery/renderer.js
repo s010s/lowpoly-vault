@@ -68,6 +68,7 @@ export class PreviewRenderer {
   // Clear the old model, never the persistent stage. Context loss is the only
   // case where retaining an unavailable framebuffer would expose stale pixels.
   this.renderer.domElement.style.visibility=this.lost?'hidden':'visible';
+  this.lastDetailPaintRect=null;
   if(!this.lost){this.renderer.setScissorTest(false);this.renderer.setClearColor(0,0);this.renderer.clear(true,true,true);}
  }
  cancelDetailFrame(){
@@ -336,13 +337,16 @@ export class PreviewRenderer {
 
  async preview(asset,host){
   this.stopHover();if(reduced()||!this.detail.model||document.hidden)return false;const token=++this.hoverToken;this.hoverController=new AbortController();const hover=this.makeView(false);hover.host=host;this.hover=hover;this.stats.hoverId=asset.id;
-  try{const entry=await this.resource(asset,this.hoverController.signal);if(token!==this.hoverToken)return false;await host.querySelector('img').decode().catch(()=>{});if(token!==this.hoverToken)return false;this.attach(hover,asset,entry);if(asset.wheelSpec?.aspect===1){hover.aspect=1;hover.screenShift=0;hover.screenShiftY=0;}else{hover.aspect=WHEEL_ASPECT;this.wheelFrame(hover,asset);installWheelSoftFill(hover,asset,entry,THREE.DirectionalLight,'wheel-hover');}hover.presentation=new HoverPresentation(host);hover.surface=hover.presentation.canvas;this.draw();this.stats.hoverFirstFrameId=asset.id;return true;}catch(e){if(e.name!=='AbortError')console.warn('Hover fallback',e.message);if(token===this.hoverToken)this.stopHover();return false;}
+  try{const entry=await this.resource(asset,this.hoverController.signal);if(token!==this.hoverToken)return false;await host.querySelector('img').decode().catch(()=>{});if(token!==this.hoverToken)return false;this.attach(hover,asset,entry);if(asset.wheelSpec?.aspect===1){hover.aspect=1;hover.screenShift=0;hover.screenShiftY=0;}else{hover.aspect=WHEEL_ASPECT;this.wheelFrame(hover,asset);installWheelSoftFill(hover,asset,entry,THREE.DirectionalLight,'wheel-hover');}hover.presentation=new HoverPresentation(host);hover.surface=hover.presentation.canvas;this.draw(this.pageBackdrop);this.stats.hoverFirstFrameId=asset.id;return true;}catch(e){if(e.name!=='AbortError')console.warn('Hover fallback',e.message);if(token===this.hoverToken)this.stopHover();return false;}
  }
  revealHover(){return this.hover?.presentation?.reveal()||Promise.resolve(false);}
  animateHover(){if(!this.hover?.model||reduced())return;const start=performance.now();const tick=now=>{const h=this.hover;if(!h?.model||document.hidden||reduced()){this.raf=0;return;}const angle=previewTurnAngle((now-start)/1000);h.model.rotation.y=angle;h.effect?.rotate(angle);this.stats.hoverAngle=angle;this.draw(true);this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);}
 
  hoverView(){if(!this.hover?.model)return null;const p=this.hover.camera.position.clone().sub(this.hover.target);return {azimuth:THREE.MathUtils.radToDeg(Math.atan2(p.x,p.z))-(this.hover.model.rotation.y*180/Math.PI),elevation:THREE.MathUtils.radToDeg(Math.asin(p.y/p.length()))};}
- stopHover(){++this.hoverToken;this.hoverController?.abort();this.hoverController=null;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;const existed=!!this.hover;if(this.hover){this.hover.effect?.stop();const presentation=this.hover.presentation;if(presentation){if(reduced())presentation.dispose();else void presentation.exit();}this.disposeView(this.hover);this.hover=null;}this.stats.hoverId=null;this.stats.hoverFirstFrameId=null;this.onHoverStop?.();if(existed)this.draw();}
+ stopHover(){++this.hoverToken;this.hoverController?.abort();this.hoverController=null;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;const existed=!!this.hover;if(this.hover){this.hover.effect?.stop();const presentation=this.hover.presentation;if(presentation){if(reduced())presentation.dispose();else void presentation.exit();}this.disposeView(this.hover);this.hover=null;}this.stats.hoverId=null;this.stats.hoverFirstFrameId=null;this.onHoverStop?.();// The hover pixels have already been copied to its own 2D surface and
+  // cleared from the shared canvas. Keep the selected right image rather than
+  // resubmitting its geometry and shadow map on every scroll/unhover.
+  if(existed)this.draw(this.pageBackdrop);}
 
  wireframe(value){this.wire=value;this.detail.model?.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])m.wireframe=value;});this.draw();}
  comparisonZoom(factor){
@@ -521,12 +525,27 @@ export class PreviewRenderer {
    }
   }finally{camera.layers.mask=mask;scene.background=background;this.renderer.autoClear=autoClear;}
  }
- renderView(view,rect,clip=rect,{overlay=false,projectionRect=rect,canvasWidth=innerWidth,canvasHeight=innerHeight}={}){
+ renderView(view,rect,clip=rect,{overlay=false,projectionRect=rect,canvasWidth=innerWidth,canvasHeight=innerHeight,stableProjection=false}={}){
   if(!view||(!view.model&&!view.isBackdrop)||rect.width<1||rect.height<1)return false;
   const clipped={left:Math.max(0,clip.left),right:Math.min(canvasWidth,clip.right),top:Math.max(0,clip.top),bottom:Math.min(canvasHeight,clip.bottom)};
   clipped.width=clipped.right-clipped.left;clipped.height=clipped.bottom-clipped.top;if(clipped.width<1||clipped.height<1)return false;
   const extend=projectionRect!==rect;
-  this.resizeCamera(view,projectionRect.width,projectionRect.height);
+  // On a stable animation frame the camera projection is exactly the one
+  // already drawn. Idle and world-up yaw update object transforms, not camera
+  // intrinsics. Non-playback draws, camera changes and resizes still refit.
+  const camera=view.camera,previous=view.renderProjection;
+  const sameProjection=stableProjection&&!extend&&previous&&
+   previous.width===projectionRect.width&&previous.height===projectionRect.height&&
+   previous.shift===view.screenShift&&previous.shiftY===view.screenShiftY&&
+   previous.zoom===camera.zoom&&previous.fov===camera.fov&&previous.aspect===camera.aspect&&
+   previous.near===camera.near&&previous.far===camera.far&&
+   previous.matrix.every((x,i)=>x===camera.projectionMatrix.elements[i]);
+  if(!sameProjection){
+   this.resizeCamera(view,projectionRect.width,projectionRect.height);
+   view.renderProjection=!extend?{width:projectionRect.width,height:projectionRect.height,
+    shift:view.screenShift,shiftY:view.screenShiftY,zoom:camera.zoom,fov:camera.fov,aspect:camera.aspect,
+    near:camera.near,far:camera.far,matrix:camera.projectionMatrix.elements.slice()}:null;
+  }
   // Keep the stage projection exactly centered while painting its surrounding surface.
   if(extend)view.camera.setViewOffset(projectionRect.width,projectionRect.height,
    rect.left-projectionRect.left,rect.top-projectionRect.top,rect.width,rect.height);
@@ -539,15 +558,23 @@ export class PreviewRenderer {
   }finally{if(extend)view.camera.clearViewOffset();}
   return true;
  }
- draw(hoverOnly=false){if(!this.renderer||this.lost||document.hidden)return;const hostRect=this.inPlace?this.host.getBoundingClientRect():null;const width=this.inPlace?Math.max(1,Math.round(hostRect.width)):innerWidth,height=this.inPlace?Math.max(1,Math.round(hostRect.height)):innerHeight,ratio=Math.min(devicePixelRatio||1,1.75);const size=this.renderer.getSize(new THREE.Vector2());if(this.renderer.getPixelRatio()!==ratio){this.renderer.setPixelRatio(ratio);hoverOnly=false;}if(size.x!==width||size.y!==height){this.renderer.setSize(width,height,false);hoverOnly=false;}
+ draw(hoverOnly=false,animationFrame=false){if(!this.renderer||this.lost||document.hidden)return;const hostRect=this.inPlace?this.host.getBoundingClientRect():null;const width=this.inPlace?Math.max(1,Math.round(hostRect.width)):innerWidth,height=this.inPlace?Math.max(1,Math.round(hostRect.height)):innerHeight,ratio=Math.min(devicePixelRatio||1,1.75);const size=this.renderer.getSize(new THREE.Vector2());const backingChanged=this.renderer.getPixelRatio()!==ratio||size.x!==width||size.y!==height;if(this.renderer.getPixelRatio()!==ratio){this.renderer.setPixelRatio(ratio);hoverOnly=false;}if(size.x!==width||size.y!==height){this.renderer.setSize(width,height,false);hoverOnly=false;}
   // setSize(..., false) deliberately leaves CSS alone. Intrinsic canvas dimensions
   // are physical pixels at DPR>1, so they must never become its display size.
-  Object.assign(this.renderer.domElement.style,this.inPlace?{width:'100%',height:'100%'}:{width:'100vw',height:'100dvh'});
-  this.renderer.domElement.style.visibility='visible';
+  const style=this.renderer.domElement.style,cssWidth=this.inPlace?'100%':'100vw',cssHeight=this.inPlace?'100%':'100dvh';
+  if(style.width!==cssWidth)style.width=cssWidth;if(style.height!==cssHeight)style.height=cssHeight;
+  if(style.visibility!=='visible')style.visibility='visible';
   this.stats.logicalWidth=width;this.stats.logicalHeight=height;this.stats.pixelRatio=ratio;this.stats.bufferWidth=this.renderer.domElement.width;this.stats.bufferHeight=this.renderer.domElement.height;
   if(!hoverOnly){
-   this.renderer.setScissorTest(false);this.renderer.setClearColor(0,0);this.renderer.clear(true,true,true);
    const rect=this.inPlace?{left:0,top:0,right:width,bottom:height,width,height}:this.host.getBoundingClientRect();
+   // Public CSS owns the background. With a retained WebGL buffer and an
+   // unchanged right rectangle, just clear that scissor before drawing. Do
+   // not clear the entire viewport or clear the same depth buffer twice.
+   const old=this.lastDetailPaintRect,regionOnly=this.pageBackdrop&&animationFrame&&!backingChanged&&this.visible&&this.detail.model&&old&&
+    old.left===rect.left&&old.top===rect.top&&old.width===rect.width&&old.height===rect.height&&old.ratio===ratio&&old.canvasWidth===width&&old.canvasHeight===height;
+   this.renderer.setClearColor(0,0);
+   if(!regionOnly){this.renderer.setScissorTest(false);this.renderer.clear(true,true,true);}
+   this.lastDetailPaintRect=null;
    // Mobile detail lays the gesture/model host inside the document-flow surface.
    // Continue that same backdrop through the rest of the workspace, not through
    // the model's scissor: the fit square and DOM gesture target stay unchanged.
@@ -559,9 +586,13 @@ export class PreviewRenderer {
    // first paint, including preview-only and context-loss states. Keep the
    // original native stage for the independent renderer/archived poster recipes.
    if(!this.pageBackdrop)this.renderView(this.backdrop,surface,surface,{projectionRect:rect,canvasWidth:width,canvasHeight:height});
-   if(this.visible&&this.renderView(this.detail,rect,rect,{overlay:true,canvasWidth:width,canvasHeight:height}))this.acknowledgeDetailFrame();
+   if(this.visible&&this.renderView(this.detail,rect,rect,{overlay:!regionOnly,canvasWidth:width,canvasHeight:height,stableProjection:this.pageBackdrop&&animationFrame&&!backingChanged})){
+    this.lastDetailPaintRect={left:rect.left,top:rect.top,width:rect.width,height:rect.height,ratio,canvasWidth:width,canvasHeight:height};
+    this.stats.detailPaintSerial=(this.stats.detailPaintSerial||0)+1;
+    this.acknowledgeDetailFrame();
+   }
   }
-  if(this.hover?.host.isConnected&&this.hover.model){const hostRect=this.hover.host.getBoundingClientRect(),hoverAspect=this.hover.aspect||WHEEL_ASPECT,rw=Math.min(hostRect.width,hostRect.height*hoverAspect),rh=rw/hoverAspect,r={left:hostRect.left+(hostRect.width-rw)/2,top:hostRect.top+(hostRect.height-rh)/2,width:rw,height:rh};r.right=r.left+r.width;r.bottom=r.top+r.height;const list=document.querySelector('#wheel').getBoundingClientRect();const clip={left:Math.max(r.left,list.left),right:Math.min(r.right,list.right),top:Math.max(r.top,list.top),bottom:Math.min(r.bottom,list.bottom)};clip.width=clip.right-clip.left;clip.height=clip.bottom-clip.top;if(clip.width>0&&clip.height>0){this.renderer.setClearColor(0,0);this.renderView(this.hover,r,clip);const ratio=this.renderer.getPixelRatio(),w=Math.max(1,Math.floor(r.width*ratio)),h=Math.max(1,Math.floor(r.height*ratio)),sx=Math.floor(r.left*ratio),sy=this.renderer.domElement.height-Math.floor((innerHeight-r.bottom)*ratio)-h;this.hover.presentation.update(this.renderer.domElement,sx,sy,w,h,w,h);this.renderer.setClearColor(0,0);this.renderer.setScissor(clip.left,innerHeight-clip.bottom,clip.width,clip.height);this.renderer.clear(true,true,true);}}
+  if(this.hover?.host.isConnected&&this.hover.model){const hostRect=this.hover.host.getBoundingClientRect(),hoverAspect=this.hover.aspect||WHEEL_ASPECT,rw=Math.min(hostRect.width,hostRect.height*hoverAspect),rh=rw/hoverAspect,r={left:hostRect.left+(hostRect.width-rw)/2,top:hostRect.top+(hostRect.height-rh)/2,width:rw,height:rh};r.right=r.left+r.width;r.bottom=r.top+r.height;const list=document.querySelector('#wheel').getBoundingClientRect();const clip={left:Math.max(r.left,list.left),right:Math.min(r.right,list.right),top:Math.max(r.top,list.top),bottom:Math.min(r.bottom,list.bottom)};clip.width=clip.right-clip.left;clip.height=clip.bottom-clip.top;if(clip.width>0&&clip.height>0){this.renderer.setClearColor(0,0);this.renderView(this.hover,r,clip,{stableProjection:this.pageBackdrop&&animationFrame&&!backingChanged});const ratio=this.renderer.getPixelRatio(),w=Math.max(1,Math.floor(r.width*ratio)),h=Math.max(1,Math.floor(r.height*ratio)),sx=Math.floor(r.left*ratio),sy=this.renderer.domElement.height-Math.floor((innerHeight-r.bottom)*ratio)-h;this.hover.presentation.update(this.renderer.domElement,sx,sy,w,h,w,h);this.renderer.setClearColor(0,0);this.renderer.setScissor(clip.left,innerHeight-clip.bottom,clip.width,clip.height);this.renderer.clear(true,true,true);}}
   this.renderer.setScissorTest(false);this.stats.frames++;this.stats.detailId=this.detail.asset?.id||null;
  }
  captureDetail({transparent=false}={}){
