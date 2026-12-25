@@ -23,12 +23,24 @@ const names = {
   gastornis: ['Diatryma gigantea', 'Diatryma gigantea（始新世巨鸟）'],
 };
 
+// Legacy friendly names remain search aliases and an emergency fallback only.
+// A published catalog name is the current editorial authority, even when a
+// stable URL was once displayed under an older descriptive label.
+const nonEmpty = value => typeof value === 'string' && value.trim().length > 0;
+
+export function modelSearchAliases(asset) {
+  return asset && Object.hasOwn(names, asset.id) ? [...names[asset.id]] : [];
+}
+
 export function modelShortName(asset, lang = 'en') {
   if (!asset) return '';
-  const zh = isZh(lang);
-  if (names[asset.id]) return names[asset.id][zh ? 1 : 0];
-  if (zh) return asset.name?.zh || asset.name?.en || asset.id;
-  return (typeof asset.name === 'string' ? asset.name : asset.name?.en) || asset.id;
+  const zh = isZh(lang), name = asset.name;
+  if (nonEmpty(name)) return name;
+  const preferred = name?.[zh ? 'zh' : 'en'];
+  const other = name?.[zh ? 'en' : 'zh'];
+  if (nonEmpty(preferred)) return preferred;
+  if (nonEmpty(other)) return other;
+  return modelSearchAliases(asset)[zh ? 1 : 0] || asset.id || '';
 }
 
 export function galleryCategoryLabel(category, lang = 'en') {

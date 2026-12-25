@@ -5,12 +5,12 @@ import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {ACTIVE_CODE_TESTS,testsFor,changedPaths} from './ci-code-tests.mjs';
-const expected=['site/capture-model-images-test.mjs','site/ci-code-tests-test.mjs','site/ci-live-smoke-test.mjs','site/ci-simple-build-test.mjs','site/client-zip-test.mjs','site/gallery-loading-test.mjs','site/gallery/tests/idle-playback-test.mjs','site/gallery/tests/auto-turn-frame-step-test.mjs','site/gallery/tests/live-frame-paint-test.mjs','site/gallery/tests/hover-scroll-presented-gate-test.mjs','site/idle-release.test.mjs','site/glb-material-gate-test.mjs','site/home-startup-test.mjs','site/unified-delivery-contract-test.mjs'];
+const expected=['site/capture-model-images-test.mjs','site/ci-code-tests-test.mjs','site/ci-live-smoke-test.mjs','site/ci-simple-build-test.mjs','site/client-zip-test.mjs','site/gallery-loading-test.mjs','site/gallery/tests/idle-playback-test.mjs','site/gallery/tests/auto-turn-frame-step-test.mjs','site/gallery/tests/live-frame-paint-test.mjs','site/gallery/tests/hover-scroll-presented-gate-test.mjs','site/gallery/tests/formal-catalog-labels-test.mjs','site/idle-release.test.mjs','site/glb-material-gate-test.mjs','site/home-startup-test.mjs','site/unified-delivery-contract-test.mjs'];
 assert.deepEqual(ACTIVE_CODE_TESTS,expected);
 const pacing=['site/gallery/tests/auto-turn-frame-step-test.mjs','site/gallery/tests/live-frame-paint-test.mjs','site/gallery/tests/hover-scroll-presented-gate-test.mjs'];
-for(const path of ['site/gallery/renderer.js','site/gallery/desktop-idle-renderer.js','site/gallery/main.js','site/gallery/hover-intent.js','site/ci-code-tests.mjs','package.json',...pacing]){
+for(const path of ['site/gallery/renderer.js','site/gallery/desktop-idle-renderer.js','site/gallery/main.js','site/gallery/hover-intent.js','site/ci-code-tests.mjs','package.json','site/gallery/presentation-labels.js','site/gallery/state.js','site/gallery/tests/formal-catalog-labels-test.mjs',...pacing]){
  const selected=testsFor([path]);assert.deepEqual(selected,expected,'All active generic tests for actual code change '+path);
- for(const test of pacing)assert(selected.includes(test),'Missing active frame/hover regression '+test+' for '+path);
+ for(const test of [...pacing,'site/gallery/tests/formal-catalog-labels-test.mjs'])assert(selected.includes(test),'Missing active gallery regression '+test+' for '+path);
 }
 assert.deepEqual(testsFor(['assets/manifest.json','site/public/gallery/resources.json','assets/additions/example/idle-r002/model.glb','assets/additions/example/idle-r002/source.blend','site/public/gallery/idle-v1/example/idle-r002/detail.webp']),[],'Model/catalog/resource-only changes still skip code fixtures');
 const fixture=JSON.parse(await readFile(new URL('../qa/ci-fixtures/pr77-cumulative-paths.json',import.meta.url)));
@@ -34,4 +34,4 @@ try{
  assert.deepEqual((await readFile(join(root,'calls'),'utf8')).trim().split('\n'),expected.slice(0,expected.indexOf(pacing[0])+1));
  await rm(join(root,expected[0]));assert.notEqual(run().status,0,'Missing active fixture cannot silently pass');
 }finally{await rm(root,{recursive:true,force:true});}
-console.log('PASS cumulative 280-path PR regression: all 14 active fixtures including 3 frame/hover regressions, 12 retired suites excluded, data-only skip, unknown-diff safe fallback, CLI success/new-test failure/missing-test propagation');
+console.log('PASS cumulative 280-path PR regression: all 15 active fixtures including 3 frame/hover and formal catalog label regression, 12 retired suites excluded, data-only skip, unknown-diff safe fallback, CLI success/new-test failure/missing-test propagation');
