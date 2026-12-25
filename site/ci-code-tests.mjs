@@ -17,6 +17,7 @@ export const ACTIVE_CODE_TESTS=Object.freeze([
  'site/gallery/tests/auto-turn-frame-step-test.mjs',
  'site/gallery/tests/live-frame-paint-test.mjs',
  'site/gallery/tests/hover-scroll-presented-gate-test.mjs',
+ 'site/gallery/tests/formal-catalog-labels-test.mjs',
  'site/idle-release.test.mjs',
  'site/glb-material-gate-test.mjs',
  'site/home-startup-test.mjs',

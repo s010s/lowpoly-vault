@@ -1,14 +1,14 @@
 /** Gallery browsing state. The published manifest remains authoritative. */
 import { normalizeText } from '../routes.js';
 import { buildSearchableText } from '../shared-ui.js';
-import { modelShortName } from './presentation-labels.js';
+import { modelSearchAliases } from './presentation-labels.js';
 
 const searchCache = new WeakMap();
 function searchableFor(item) {
   if (item && typeof item === 'object') {
     let cached = searchCache.get(item);
     if (cached === undefined) {
-      cached = buildSearchableText(item, [modelShortName(item, 'en'), modelShortName(item, 'zh')]);
+      cached = buildSearchableText(item, modelSearchAliases(item));
       searchCache.set(item, cached);
     }
     return cached;
