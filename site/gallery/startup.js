@@ -51,7 +51,22 @@
   selected.dataset.selected='true';
   selected.setAttribute('aria-current','true');
   const image=root.querySelector('#detail-poster');
-  image.src=selected.dataset.poster;image.alt=selected.getAttribute('aria-label');
+  // A changed img.src may continue painting the previously decoded SSG image
+  // until the new selection's pixels arrive. Never label that old animal as
+  // the requested one. The original default/no-JS poster keeps its fast path.
+  const expectedPoster=new URL(selected.dataset.poster,document.baseURI).href;
+  const initialPoster=image.currentSrc||image.src;
+  if(initialPoster!==expectedPoster){
+    image.style.visibility='hidden';
+    const reveal=()=>{
+      if(image.currentSrc!==expectedPoster||!image.complete||!image.naturalWidth)return;
+      image.style.visibility='visible';image.removeEventListener('load',reveal);
+    };
+    image.addEventListener('load',reveal);
+    image.src=selected.dataset.poster;
+    reveal(); // already decoded from the browser cache
+  }
+  image.alt=selected.getAttribute('aria-label');
   setText('title',selected.dataset.title);setText('subtitle',selected.dataset.subtitle);setText('triangles',selected.dataset.triangles);setText('dimensions',selected.dataset.dimensions);setText('dimensions-label',selected.dataset.dimensionsLabel);setText('file-size',selected.dataset.fileSize);
   const dlSize=root.querySelector('#download em');if(dlSize)dlSize.textContent=selected.dataset.fileSize==='—'?'':(selected.dataset.fileSize||'');
   const blendSize=root.querySelector('#blend em');if(blendSize)blendSize.textContent=selected.dataset.blendSize||'';

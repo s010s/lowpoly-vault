@@ -19,3 +19,27 @@ export function measuredSupport(asset,entry){
  if(min.some((v,i)=>Math.abs(v-rule.min[i])>1e-7)||max.some((v,i)=>Math.abs(v-rule.max[i])>1e-7))return null;
  return rule;
 }
+
+// True fixed sole patches measured from #514 idle-r002. Both E identities and
+// rest bounds must match; the 145 authored Idle keys leave all four sole patches
+// invariant. Do not infer feet for flying/aquatic/static or unreviewed assets.
+export const MEASURED_FOOT_CONTACTS=Object.freeze({
+ camarasaurus:Object.freeze({
+  sha256:'ceed9c8f1311b9de65cba72fd32ff5a1dc09b9579045a7d276fceea954494682',
+  min:Object.freeze([-1.6180503368377686,0,-7.5]),
+  max:Object.freeze([1.6180503368377686,5.202435493469238,7.5]),
+  groups:Object.freeze({
+   'x-z-':Object.freeze({minY:.018935613334178925,count:23}),
+   'x-z+':Object.freeze({minY:0,count:18}),
+   'x+z-':Object.freeze({minY:.005206093192100525,count:20}),
+   'x+z+':Object.freeze({minY:0,count:30})
+  })
+ })
+});
+export function measuredFootContactRule(asset,entry){
+ const rule=MEASURED_FOOT_CONTACTS[asset?.id];
+ if(!rule||asset?.sha256?.glb!==rule.sha256||entry?.sha256!==rule.sha256)return null;
+ const min=entry.box.min.toArray(),max=entry.box.max.toArray();
+ if(min.some((v,i)=>Math.abs(v-rule.min[i])>1e-7)||max.some((v,i)=>Math.abs(v-rule.max[i])>1e-7))return null;
+ return rule;
+}
