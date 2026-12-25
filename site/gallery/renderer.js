@@ -14,6 +14,7 @@ import {ViewTransition,RESET_DURATION} from './view-transition.js';
 import {loadScaleReference,REFERENCE_SPECS} from './scale-reference.js';
 import {entryAt,exitAt,DURATION} from './reference-entry.js';
 import {measuredSupport,needsSupportDigest} from './model-support.js';
+import {attachFootContacts,updateFootContacts,disposeFootContacts} from './foot-contact-shadows.js';
 
 export const POSTER_IMAGE_SCALE=1;
 const WHEEL_ASPECT=16/9;
@@ -22,8 +23,8 @@ const preset={azimuth:42,elevation:23.3,fov:38};
 const direction=(a,e)=>new THREE.Vector3(Math.sin(a*Math.PI/180)*Math.cos(e*Math.PI/180),Math.sin(e*Math.PI/180),Math.cos(a*Math.PI/180)*Math.cos(e*Math.PI/180));
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 export class PreviewRenderer {
- constructor(detail,onChange,{inPlace=false}={}){
-  this.host=detail;this.inPlace=!!inPlace;this.dirty=false;this.selectInputGen=0;this.shortLandscapeFit=matchMedia('(760px < width <= 1000px) and (320px <= height <= 460px)');this.onChange=onChange;this.cache=new Map();this.retiredEntries=new Set();this.pending=new Map();this.token=0;this.hoverToken=0;this.raf=0;this.wire=false;this.comparison=false;
+ constructor(detail,onChange,{inPlace=false,pageBackdrop=false}={}){
+  this.host=detail;this.inPlace=!!inPlace;this.pageBackdrop=pageBackdrop&&!inPlace;this.dirty=false;this.selectInputGen=0;this.shortLandscapeFit=matchMedia('(760px < width <= 1000px) and (320px <= height <= 460px)');this.onChange=onChange;this.cache=new Map();this.retiredEntries=new Set();this.pending=new Map();this.token=0;this.hoverToken=0;this.raf=0;this.wire=false;this.comparison=false;
   this.stats={rendererCount:1,requests:0,aborted:0,stale:0,cacheEntries:0,estimatedCacheBytes:0,cacheByteLimit:48*1024*1024,frames:0,hoverId:null,detailId:null};
   this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
   this.renderer.domElement.className=this.inPlace?'preview-renderer preview-renderer-inplace':'preview-renderer';this.renderer.domElement.setAttribute('aria-hidden','true');(this.inPlace?detail:document.body).append(this.renderer.domElement);
@@ -184,7 +185,7 @@ export class PreviewRenderer {
  disposeView(view){this.detach(view);for(const o of [view.floor,view.grid,view.contact]){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}view.key.shadow.map?.dispose();view.key.shadow.mapPass?.dispose();view.scene.clear();}
 
  disposeRoot(root){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>{for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();});}
- detach(view){if(!view?.model)return;view.model.removeFromParent();view.model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});view.model=null;view.orientation=null;view.comparisonYaw=null;view.authoredRoot=null;view.supportOffset=null;view.supportRule=null;view.entry=null;this.releaseRetiredEntries();}
+ detach(view){disposeFootContacts(view);if(!view?.model)return;view.model.removeFromParent();view.model.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();});view.model=null;view.orientation=null;view.comparisonYaw=null;view.authoredRoot=null;view.supportOffset=null;view.supportRule=null;view.entry=null;this.releaseRetiredEntries();}
  attach(view,asset,entry){
   this.detach(view);view.asset=asset;view.scale=2/Math.max(...entry.size.toArray());const group=new THREE.Group();const root=entry.root.clone(true);
   const center=entry.box.getCenter(new THREE.Vector3());root.position.sub(new THREE.Vector3(center.x,entry.box.min.y,center.z));root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true; o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
@@ -192,7 +193,7 @@ export class PreviewRenderer {
   const supportRule=measuredSupport(asset,entry),supportOffset=supportRule?new THREE.Vector3(supportRule.point[0]-center.x,0,supportRule.point[2]-center.z):new THREE.Vector3();
   const orientation=new THREE.Group();orientation.position.x=-supportOffset.x;orientation.position.z=-supportOffset.z;orientation.name='main-model-inspection-pivot';orientation.position.y=entry.size.y*.49;root.position.y-=orientation.position.y;const authoredPose=new THREE.Group();authoredPose.name='exact-version-initial-display-pose';if(Object.hasOwn(DISPLAY_ORIENTATION_CANDIDATES,asset.id)&&DISPLAY_ORIENTATION_CANDIDATES[asset.id]===entry.sha256)authoredPose.rotation.y=DISPLAY_ORIENTATION_YAW[asset.id];else if(view===this.detail&&Object.hasOwn(DISPLAY_DETAIL_ORIENTATION_CANDIDATES,asset.id)){const display=DISPLAY_DETAIL_ORIENTATION_CANDIDATES[asset.id];if(display.sha256===entry.sha256)authoredPose.rotation.y=display.yaw;}authoredPose.add(root);orientation.add(authoredPose);const comparisonYaw=new THREE.Group();comparisonYaw.name='main-model-ground-yaw';comparisonYaw.position.copy(supportOffset);comparisonYaw.add(orientation);group.add(comparisonYaw);group.name='main-model-layout-only';group.scale.setScalar(view.scale);view.scene.add(group);view.model=group;view.orientation=orientation;view.comparisonYaw=comparisonYaw;view.authoredRoot=root;view.supportOffset=supportOffset;view.supportRule=supportRule;view.entry=entry;view.target.set(0,entry.size.y*view.scale*.49,0);
   view.contact.visible=true;view.contact.position.x=view.contact.position.z=0;view.contact.scale.set(Math.max(.45,entry.size.x*view.scale*1.35),Math.max(.45,entry.size.z*view.scale*1.6),1);
-  view.metric=metricReferenceSpec(entry.size,asset);const pose=this.detailPose(asset);this.fit(view,pose.azimuth,pose.elevation);return view;
+  view.metric=metricReferenceSpec(entry.size,asset);const pose=this.detailPose(asset);this.fit(view,pose.azimuth,pose.elevation);attachFootContacts(view);return view;
  }
  detailPose(asset=this.detail?.asset){
   const spec=asset?.wheelSpec;
@@ -507,6 +508,7 @@ export class PreviewRenderer {
   view.camera.updateProjectionMatrix();
  }
  renderScenePasses(view){
+  updateFootContacts(view);
   const camera=view.camera,scene=view.scene,mask=camera.layers.mask,background=scene.background,autoClear=this.renderer.autoClear;
   try{
    // Lights in Three.js are selected per camera, not per mesh. Separate passes
@@ -553,7 +555,10 @@ export class PreviewRenderer {
    const splitSurface=!this.inPlace&&(document.body?.classList?.contains('mobile-detail')||
     (this.shortLandscapeFit?.matches&&slot&&slot!=='teichichnus-spreite-wall'));
    const surface=(splitSurface&&this.host.closest('.workspace')?.getBoundingClientRect())||rect;
-   this.renderView(this.backdrop,surface,surface,{projectionRect:rect,canvasWidth:width,canvasHeight:height});
+   // The public workspace's static fog/grid is an HTML/CSS surface from the
+   // first paint, including preview-only and context-loss states. Keep the
+   // original native stage for the independent renderer/archived poster recipes.
+   if(!this.pageBackdrop)this.renderView(this.backdrop,surface,surface,{projectionRect:rect,canvasWidth:width,canvasHeight:height});
    if(this.visible&&this.renderView(this.detail,rect,rect,{overlay:true,canvasWidth:width,canvasHeight:height}))this.acknowledgeDetailFrame();
   }
   if(this.hover?.host.isConnected&&this.hover.model){const hostRect=this.hover.host.getBoundingClientRect(),hoverAspect=this.hover.aspect||WHEEL_ASPECT,rw=Math.min(hostRect.width,hostRect.height*hoverAspect),rh=rw/hoverAspect,r={left:hostRect.left+(hostRect.width-rw)/2,top:hostRect.top+(hostRect.height-rh)/2,width:rw,height:rh};r.right=r.left+r.width;r.bottom=r.top+r.height;const list=document.querySelector('#wheel').getBoundingClientRect();const clip={left:Math.max(r.left,list.left),right:Math.min(r.right,list.right),top:Math.max(r.top,list.top),bottom:Math.min(r.bottom,list.bottom)};clip.width=clip.right-clip.left;clip.height=clip.bottom-clip.top;if(clip.width>0&&clip.height>0){this.renderer.setClearColor(0,0);this.renderView(this.hover,r,clip);const ratio=this.renderer.getPixelRatio(),w=Math.max(1,Math.floor(r.width*ratio)),h=Math.max(1,Math.floor(r.height*ratio)),sx=Math.floor(r.left*ratio),sy=this.renderer.domElement.height-Math.floor((innerHeight-r.bottom)*ratio)-h;this.hover.presentation.update(this.renderer.domElement,sx,sy,w,h,w,h);this.renderer.setClearColor(0,0);this.renderer.setScissor(clip.left,innerHeight-clip.bottom,clip.width,clip.height);this.renderer.clear(true,true,true);}}
@@ -573,7 +578,7 @@ export class PreviewRenderer {
   }finally{if(transparent)this.draw();}
  }
  async poster(asset,{wheel=false}={}){const controller=new AbortController();const entry=await this.resource(asset,controller.signal);const view=this.makeView(false);this.attach(view,asset,entry);if(wheel){this.wheelFrame(view,asset,{rebuild:true});installWheelSoftFill(view,asset,entry,THREE.DirectionalLight,'wheel-poster');}
-  const oldSize=this.renderer.getSize(new THREE.Vector2()),oldRatio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(1);const w=wheel?768:512,h=wheel?432:512;this.renderer.setSize(w,h,false);this.renderer.setScissorTest(false);this.renderer.setViewport(0,0,w,h);this.renderer.setClearColor(0,0);this.resizeCamera(view,w,h);view.shadowViewport.value.set(0,0,w,h);this.renderer.clear(true,true,true);this.renderer.render(view.scene,view.camera);const data=this.renderer.domElement.toDataURL('image/png');this.lastPosterSpec=wheel?view.wheelSpec:null;this.disposeView(view);this.renderer.setPixelRatio(oldRatio);this.renderer.setSize(oldSize.x,oldSize.y,false);this.draw();return data;
+  const oldSize=this.renderer.getSize(new THREE.Vector2()),oldRatio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(1);const w=wheel?768:512,h=wheel?432:512;this.renderer.setSize(w,h,false);this.renderer.setScissorTest(false);this.renderer.setViewport(0,0,w,h);this.renderer.setClearColor(0,0);this.resizeCamera(view,w,h);view.shadowViewport.value.set(0,0,w,h);this.renderer.clear(true,true,true);updateFootContacts(view);this.renderer.render(view.scene,view.camera);const data=this.renderer.domElement.toDataURL('image/png');this.lastPosterSpec=wheel?view.wheelSpec:null;this.disposeView(view);this.renderer.setPixelRatio(oldRatio);this.renderer.setSize(oldSize.x,oldSize.y,false);this.draw();return data;
  }
  dispose(){
   this.suspend();

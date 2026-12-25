@@ -20,6 +20,7 @@ import {WheelGuides} from './wheel-guides.js';
 import {createWheelContinuity} from './wheel-continuity.js';
 import {createPhoneContinuity,createStagePoster,detailArtwork,wheelArtwork} from './detail-continuity.js';
 import {filterItems,WheelSettler} from './state.js';
+import {initialWheelPosition} from './initial-wheel-position.js';
 import {validDetailPresentation,detailScreenFrame} from './detail-presentation-policy.js';
 import {createMobileActivationIntent} from './mobile-activation-intent.js';
 import {canonicalEntrancePlan,hasCanonicalDetail} from './canonical-entrance.js';
@@ -1291,15 +1292,17 @@ window.addEventListener('scroll',()=>{
  detailScrollFrame=requestAnimationFrame(()=>{detailScrollFrame=0;if(document.body.classList.contains('mobile-detail'))renderer?.draw();});
 },{passive:true});
 
-translate();$('#search').value=state.query;updateSearchClear();state.results=compute();state.keyboard=state.selected;renderSummary();renderWheel();
-setWheelPosition(Number.isFinite(savedState?.scroll)?Math.max(0,savedState.scroll):Math.max(0,state.results.findIndex(a=>a.id===state.selected))*SLOT);
+translate();$('#search').value=state.query;updateSearchClear();state.results=compute();state.keyboard=state.selected;renderSummary();measure();
+// Resolve the elected selection before queuing the first visible thumbnails.
+// A stale browse offset may be preserved only if that row is already visible.
+setWheelPosition(initialWheelPosition({index:state.results.findIndex(a=>a.id===state.selected),count:state.results.length,height:wheel.clientHeight,slot:SLOT,saved:savedState?.scroll}));
 wheelTitle.reset();renderWheel();settler.stop();
 if(missingInitialModel){
  const banner=$('#missing-banner');banner.dataset.missingId=missingInitialModel;syncMissingBanner();animatePresence(banner,true,{id:'missing-banner',enterY:-4,reduced:reduced()});
  saveCurrentHistory();
 }
 function initializeRenderer(DetailRenderer){
- renderer=new DetailRenderer($('#detail'),undefined,{playIdle:true,autoTurn:true});
+ renderer=new DetailRenderer($('#detail'),undefined,{playIdle:true,autoTurn:true,pageBackdrop:true});
  renderer.wire=getStoredWireframe();
  renderer.onDirtyChange=()=>syncStageTools();
  renderer.onReferenceStateChange=(status,kind)=>{
