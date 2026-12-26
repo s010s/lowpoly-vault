@@ -2,6 +2,11 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  takakkawia: ['Takakkawia eight-fin sponge', 'Takakkawia（八翼海绵）'],
+  'balanced-rock': ['Balanced rock form study', '平衡岩'],
+  mudpot: ['Mudpot form study', '泥浆池'],
+  'exfoliation-dome': ['Exfoliation dome form study', '剥蚀穹丘'],
+  pingo: ['Pingo form study', '冰核丘'],
   thamnopora: ['Thamnopora', '枝状珊瑚'],
   'fern-cluster': ['Fern cluster', '地表蕨丛'],
   gryphaea: ['Gryphaea', '弯壳牡蛎'],
