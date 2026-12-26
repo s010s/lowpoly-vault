@@ -2,6 +2,8 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  'lumbricaria-thread-like-coprolite': ['Lumbricaria thread like coprolite form study', 'Lumbricaria 细丝状粪化石', 'Lumbricaria', '细丝状粪化石'],
+  echinosphaerites: ['Echinosphaerites form study', 'Echinosphaerites 形态研究', '棘海林檎'],
   takakkawia: ['Takakkawia eight-fin sponge', 'Takakkawia（八翼海绵）'],
   'balanced-rock': ['Balanced rock form study', '平衡岩'],
   mudpot: ['Mudpot form study', '泥浆池'],
