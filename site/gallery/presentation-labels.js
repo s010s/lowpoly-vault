@@ -2,6 +2,13 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "jimaodanus": ["Jimaodanus fossil alga","Jimaodanus 绿藻化石"],
+  "arenicolites-u-burrow": ["Arenicolites U-burrow","Arenicolites U形潜穴"],
+  "clypeina": ["Clypeina double-whorl calcareous fossil study","Clypeina 双层钙化轮盘化石研究"],
+  "thalassinoides-branching-burrow": ["Thalassinoides-style branching burrow cast","Thalassinoides 式分枝潜穴铸型"],
+  "marsilea": ["Marsilea water-clover patch","Marsilea 水生四叶蕨","苹属"],
+  "cruziana-crawling-furrow": ["Bilobed Crawling Trail","双叶爬行沟"],
+  "mucrospirifer": ["Mucrospirifer preserved winged-shell teaching specimen","Mucrospirifer 长翼保存壳体教学标本"],
   "asteroxylon": ["Asteroxylon","星木"],
   "goniophyllum": ["Goniophyllum coral","Goniophyllum（四盖珊瑚）"],
   "yohoia": ["Yohoia elbow-clawed arthropod","Yohoia（肘爪节肢动物）"],
@@ -69,7 +76,7 @@ const names = {
   "cooksonia": ["Cooksonia","顶囊裸轴","Cooksonia-inspired sparse sporangial shoots","受 Cooksonia 启发的稀疏顶囊裸轴"],
   canadaspis: ['Canadaspis', '甲壳底栖动物'],
   metasequoia: ["Metasequoia","水杉类化石枝","Metasequoia-inspired preserved leafy branch","Metasequoia 水杉类化石枝"],
-  azolla: ['Azolla', '淡水叶瓦浮垫'],
+  azolla: ["Azolla","淡水叶瓦浮垫","Azolla-inspired scale-leaved freshwater floating mat","Azolla 满江红类淡水叶瓦浮垫"],
   micrabacia: ['Micrabacia', '放射盘珊瑚'],
   wielandiella: ['Wielandiella-inspired divaricate shrub', '受 Wielandiella 启发的叉枝灌木'],
   // Preserve the established URL while displaying the adopted taxonomic identity.
