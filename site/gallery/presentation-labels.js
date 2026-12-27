@@ -2,6 +2,14 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "nelumbo": ["Nelumbo (fossil lotus leaf study)","Nelumbo（古莲叶）"],
+  "clavagella": ["Clavagella (tube-dwelling bivalve)","Clavagella（管居双壳类）"],
+  "nereites-lobed-meander": ["Nereites lobed meander","Nereites 叶瓣曲行迹","沙蚕迹"],
+  "prasopora": ["Prasopora","葱苔虫"],
+  "strophomena": ["Strophomena-inspired shell","Strophomena 腕足壳造型"],
+  "burgessia": ["Burgessia (Cambrian arthropod)","Burgessia（寒武纪节肢动物）"],
+  "siphusauctum": ["Siphusauctum","杯形滤食动物（Siphusauctum）","杯形滤食动物"],
+  "esker": ["Esker form study","蛇形丘"],
   spinolestes: ["Spinolestes","Spinolestes（棘毛哺乳动物）"],
   schizoneura: ["Schizoneura paired leaf sheaths","Schizoneura 裂鞘木贼类"],
   "entobia-sponge-boring-network": ["Entobia sponge-boring network","Entobia 海绵钻孔网"],
