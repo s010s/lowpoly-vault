@@ -2,6 +2,15 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  lepidodendron: ["Carboniferous lycopsid concept","石炭纪鳞木"],
+  montlivaltia: ["Montlivaltia-inspired stalked solitary cup coral","受 Montlivaltia 启发的有柄单体杯状珊瑚"],
+  cobbania: ["Cobbania Floating Plant","Cobbania 浮水植物"],
+  montsechia: ["Montsechia Water Plant","Montsechia 水生植物"],
+  saccocoma: ["Stylized Saccocoma","风格化无柄海百合（Saccocoma）","风格化无柄游泳海百合"],
+  vermicularia: ["vermicularia","不规则管状贝壳复原"],
+  weichselia: ["weichselia"],
+  calamophyton: ["枝蕨古树（Calamophyton）","枝蕨古树"],
+  onoclea: ["Onoclea-inspired dimorphic fern patch","Onoclea 启发双型叶丛"],
   "leclercqia": ["Leclercqia divided-leaf shoot","divided-leaf shoot","Leclercqia 裂叶石松类植物","裂叶石松类植物","勒氏蕨属","勒氏蕨","五叉木","莱氏蕨","萊氏蕨","萊氏蕨屬"],
   "maclurites": ["Maclurites 平底盘螺","Maclurites flat-bottomed spiral shell","Maclurites"],
   "nerinea": ["Nerinea（细塔螺类）","Nerinea slender tower snail","细塔螺类","Nerinea"],
