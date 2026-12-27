@@ -2,6 +2,11 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "lichas": ["Lichas","分叶头三叶虫"],
+  "gnathosaurus": ["Gnathosaurus","颌龙"],
+  "cheirurus": ["Cheirurus","叉尾三叶虫","手尾虫","手尾虫属"],
+  "dicranophyllum": ["Dicranophyllum","叉叶木"],
+  "hemipneustes": ["Hemipneustes","半呼吸海胆"],
   "globidens": ["Globidens","球齿沧龙","球齿龙","球齿龙属"],
   "tremataspis": ["Tremataspis","穿孔甲鱼"],
   "stylonurus": ["Stylonurus long-legged eurypterid","Stylonurus（长足广翅鲎）"],
