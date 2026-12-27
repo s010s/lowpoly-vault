@@ -2,6 +2,13 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "ancyloceras": ["Ancyloceras hook-shaped ammonite shell","Ancyloceras 长柄钩菊石壳","Ancyloceras","钩菊石","鉤菊石","勾菊石"],
+  "triarthrus": ["Triarthrus limb-exposed trilobite","Triarthrus（显肢三叶虫）"],
+  "pulmonoscorpius": ["Pulmonoscorpius long-tailed scorpion","Pulmonoscorpius（长尾蝎类）"],
+  "mesolimulus": ["Mesolimulus Jurassic horseshoe crab","Mesolimulus（侏罗纪鲎类）","Mesolimulus","中生鲎","中生鱟"],
+  "borophagus": ["Borophagus","Borophagus（古哺乳形类）"],
+  "nothrotheriops": ["Nothrotheriops","Nothrotheriops（古哺乳形类）"],
+  "strobilepis": ["Strobilepis","鳞甲石鳖"],
   "lichas": ["Lichas","分叶头三叶虫"],
   "gnathosaurus": ["Gnathosaurus","颌龙"],
   "cheirurus": ["Cheirurus","叉尾三叶虫","手尾虫","手尾虫属"],
