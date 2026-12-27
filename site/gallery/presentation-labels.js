@@ -2,6 +2,12 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  spinolestes: ["Spinolestes","Spinolestes（棘毛哺乳动物）"],
+  schizoneura: ["Schizoneura paired leaf sheaths","Schizoneura 裂鞘木贼类"],
+  "entobia-sponge-boring-network": ["Entobia sponge-boring network","Entobia 海绵钻孔网"],
+  "perspicaris": ["Perspicaris (Cambrian bivalved arthropod)","Perspicaris（寒武纪双瓣壳节肢动物）"],
+  "florissantia": ["Florissantia-inspired five-sepal preserved calyx organ","受 Florissantia 启发的五萼保存花器官"],
+  "diplomoceras": ["Diplomoceras (trombone-shaped ammonite)","长号形菊石（Diplomoceras）"],
   lepidodendron: ["Carboniferous lycopsid concept","石炭纪鳞木"],
   montlivaltia: ["Montlivaltia-inspired stalked solitary cup coral","受 Montlivaltia 启发的有柄单体杯状珊瑚"],
   cobbania: ["Cobbania Floating Plant","Cobbania 浮水植物"],
