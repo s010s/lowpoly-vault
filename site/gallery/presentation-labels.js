@@ -2,6 +2,18 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "pseudofrenelopsis": ["Pseudofrenelopsis jointed conifer shoots","Pseudofrenelopsis 拟节柏枝"],
+  "astylospongia": ["Astylospongia globular funnel sponge","Astylospongia 球体漏口海绵"],
+  "agathis": ["Agathis zamunerae (a fossil kauri)","贝壳杉属化石种（Agathis zamunerae）"],
+  "noeggerathia": ["Noeggerathia (reconstruction)","诺格拉蕨（Noeggerathia）"],
+  "aviculopecten": ["Aviculopecten","燕海扇"],
+  "zosterophyllum": ["Zosterophyllum","工蕨"],
+  "sphenothallus": ["Sphenothallus","楔管虫"],
+  "lyginopteris": ["Lyginopteris","皱籽蕨"],
+  "palaeocarpinus": ["Palaeocarpinus fruit cluster","古鹅耳枥果序"],
+  "omphalophloios": ["Omphalophloios fertile-axis plant","Omphalophloios 小型石松树"],
+  "shatter-cone-rock": ["Shatter-cone rock","震裂锥岩"],
+  "diplocraterion-spreite-burrow": ["Diplocraterion spreite burrow","Diplocraterion 蹼状U形潜穴"],
   "conocardium": ["Conocardium","锥心蛤"],
   "pneumodesmus": ["Pneumodesmus","呼气虫"],
   "sphenophyllum": ["Sphenophyllum","楔叶"],
