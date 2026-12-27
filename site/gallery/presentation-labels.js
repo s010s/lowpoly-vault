@@ -2,6 +2,16 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "conocardium": ["Conocardium","锥心蛤"],
+  "pneumodesmus": ["Pneumodesmus","呼气虫"],
+  "sphenophyllum": ["Sphenophyllum","楔叶"],
+  "trochocystites": ["Trochocystites","环框海果"],
+  "baragwanathia": ["Baragwanathia","巴拉格瓦纳草（Baragwanathia）"],
+  "archimedes": ["Archimedes bryozoan","阿基米德苔藓虫"],
+  "quereuxia": ["Quereuxia compound floating rosette","Quereuxia 水生复叶植物"],
+  "castorocauda": ["Castorocauda","Castorocauda（古哺乳形类）"],
+  "dorypterus": ["Dorypterus","高背古鱼 Dorypterus"],
+  "trapa": ["Trapa harpoon-horned fruit","Trapa 菱属四角果化石"],
   "pleurotomaria": ["Pleurotomaria slit-shell","Pleurotomaria 裂唇螺壳"],
   "austroaporrhais": ["Austroaporrhais: winged snail shell","Austroaporrhais 翼状螺壳"],
   "bellerophon": ["Bellerophon symmetrical coiled mollusk","Bellerophon（对称盘卷软体动物）"],
