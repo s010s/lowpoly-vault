@@ -2,6 +2,14 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "didymoceras": ["Didymoceras","螺塔形菊石（Didymoceras）"],
+  "cave-shield": ["Cave shield","洞穴盾状沉积"],
+  "psammichnites-ribbon-trace": ["Psammichnites ribbon trace","带状遗迹（Psammichnites）"],
+  "phoenicopsis": ["Phoenicopsis","拟刺葵"],
+  "hypoturrilites": ["Hypoturrilites","塔形菊石"],
+  "iodes-brownii": ["Iodes brownii fruit stone","微花藤属果核"],
+  "gondwanagaricites": ["Gondwanagaricites fossil slab study","Gondwanagaricites 化石板研究"],
+  "dicranurus": ["Dicranurus","弯角三叶虫"],
   "nelumbo": ["Nelumbo (fossil lotus leaf study)","Nelumbo（古莲叶）"],
   "clavagella": ["Clavagella (tube-dwelling bivalve)","Clavagella（管居双壳类）"],
   "nereites-lobed-meander": ["Nereites lobed meander","Nereites 叶瓣曲行迹","沙蚕迹"],
