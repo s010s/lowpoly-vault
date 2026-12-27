@@ -2,6 +2,12 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "asteroxylon": ["Asteroxylon","星木"],
+  "goniophyllum": ["Goniophyllum coral","Goniophyllum（四盖珊瑚）"],
+  "yohoia": ["Yohoia elbow-clawed arthropod","Yohoia（肘爪节肢动物）"],
+  "salvinia": ["Salvinia: a floating fern","槐叶萍属（Salvinia）","槐叶苹属"],
+  "staurolite-cross-twin": ["Staurolite-inspired cruciform penetration twin","十字石贯穿双晶"],
+  "nordenskioldia": ["Nordenskioeldia fruit cluster","诺登斯基果","Nordenskioldia"],
   "didymoceras": ["Didymoceras","螺塔形菊石（Didymoceras）"],
   "cave-shield": ["Cave shield","洞穴盾状沉积"],
   "psammichnites-ribbon-trace": ["Psammichnites ribbon trace","带状遗迹（Psammichnites）"],
@@ -60,9 +66,9 @@ const names = {
   opabinia: ['Opabinia', '五眼古生动物'],
   halysites: ['Halysites', '链珊瑚'],
   fenestella: ['Fenestella', '窗格扇苔藓动物'],
-  cooksonia: ['Cooksonia', '顶囊裸轴'],
+  "cooksonia": ["Cooksonia","顶囊裸轴","Cooksonia-inspired sparse sporangial shoots","受 Cooksonia 启发的稀疏顶囊裸轴"],
   canadaspis: ['Canadaspis', '甲壳底栖动物'],
-  metasequoia: ['Metasequoia', '水杉类化石枝'],
+  metasequoia: ["Metasequoia","水杉类化石枝","Metasequoia-inspired preserved leafy branch","Metasequoia 水杉类化石枝"],
   azolla: ['Azolla', '淡水叶瓦浮垫'],
   micrabacia: ['Micrabacia', '放射盘珊瑚'],
   wielandiella: ['Wielandiella-inspired divaricate shrub', '受 Wielandiella 启发的叉枝灌木'],
