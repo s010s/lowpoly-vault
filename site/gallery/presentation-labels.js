@@ -2,6 +2,14 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "leclercqia": ["Leclercqia divided-leaf shoot","divided-leaf shoot","Leclercqia 裂叶石松类植物","裂叶石松类植物","勒氏蕨属","勒氏蕨","五叉木","莱氏蕨","萊氏蕨","萊氏蕨屬"],
+  "maclurites": ["Maclurites 平底盘螺","Maclurites flat-bottomed spiral shell","Maclurites"],
+  "nerinea": ["Nerinea（细塔螺类）","Nerinea slender tower snail","细塔螺类","Nerinea"],
+  "volutomorpha": ["Volutomorpha 膨大纺锤螺壳","Volutomorpha swollen spindle shell","膨大纺锤螺壳","swollen spindle shell"],
+  "acteonella": ["Acteonella（桶形螺类）","Acteonella barrel snail","桶形螺类","barrel snail"],
+  "struthioptera": ["Struthioptera 宽翼唇螺壳","Struthioptera wing-lipped shell","宽翼唇螺壳","wing-lipped shell"],
+  "synthetoceras": ["合角兽"],
+  "platyceras": ["Platyceras（弯帽螺类）","Platyceras curved cap snail","弯帽螺类","curved cap snail"],
   'lumbricaria-thread-like-coprolite': ['Lumbricaria thread like coprolite form study', 'Lumbricaria 细丝状粪化石', 'Lumbricaria', '细丝状粪化石'],
   echinosphaerites: ['Echinosphaerites form study', 'Echinosphaerites 形态研究', '棘海林檎'],
   takakkawia: ['Takakkawia eight-fin sponge', 'Takakkawia（八翼海绵）'],
@@ -26,6 +34,7 @@ const names = {
   metasequoia: ['Metasequoia', '水杉类化石枝'],
   azolla: ['Azolla', '淡水叶瓦浮垫'],
   micrabacia: ['Micrabacia', '放射盘珊瑚'],
+  wielandiella: ['Wielandiella-inspired divaricate shrub', '受 Wielandiella 启发的叉枝灌木'],
   // Preserve the established URL while displaying the adopted taxonomic identity.
   gastornis: ['Diatryma gigantea', 'Diatryma gigantea（始新世巨鸟）'],
 };
