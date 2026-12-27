@@ -2,6 +2,16 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "globidens": ["Globidens","球齿沧龙","球齿龙","球齿龙属"],
+  "tremataspis": ["Tremataspis","穿孔甲鱼"],
+  "stylonurus": ["Stylonurus long-legged eurypterid","Stylonurus（长足广翅鲎）"],
+  "obolus": ["Obolus (rounded brachiopod)","Obolus（圆壳腕足动物）"],
+  "bajadasaurus": ["Bajadasaurus","巴哈达龙（恐龙）","巴哈达龙","巴加达龙"],
+  "hallirhoa": ["Hallirhoa","Hallirhoa 海绵"],
+  "conchopeltis": ["Conchopeltis — fossil and stylized model","Conchopeltis（四裂化石与艺术模型）"],
+  "protospongia": ["Protospongia","Protospongia 海绵"],
+  "varanops": ["Varanops","varanops"],
+  "platysomus": ["Platysomus","platysomus"],
   "plenocaris": ["Plenocaris plena | Burgess Shale arthropod","布尔吉斯页岩节肢动物（Plenocaris plena）"],
   "marchantites": ["Marchantites (fossil liverwort)","化石地钱类（Marchantites）"],
   "phycosiphon-looping-trace": ["Phycosiphon looping trace","回环状迹化石（Phycosiphon）"],
