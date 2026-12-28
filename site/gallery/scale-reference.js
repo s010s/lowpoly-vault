@@ -7,6 +7,40 @@ export const REFERENCE_LIGHTING=Object.freeze({layer:1,ambient:1.5,key:3.1,fill:
 
 export const HAND_PRESENTATION=Object.freeze({bodyLinearRGB:[.90,.89,.87],gridLinearRGB:[.50,.51,.49],haloDiameterRatio:.72,haloPeak:.98,mistHeightRatio:.12,mistPeak:.48,lighting:REFERENCE_LIGHTING});
 
+// Only the exact currently authored 18 cm reference may use this visual recipe.
+// A future/different asset or an unavailable Web Crypto digest retains legacy
+// presentation. This is deliberately independent from the live model tone map.
+const WARM_HAND_SHA256='57f27a2693e89240db8dc99b33a8117fcd7bbc04d34d4ec3fc3522d4b154fb72';
+const WARM_HAND_BINDING=Symbol('exact-hand-18cm-presentation');
+export const WARM_HAND_PRESENTATION=Object.freeze({
+  bodyLinearRGB:Object.freeze([.62,.47,.36]),
+  lighting:Object.freeze({...REFERENCE_LIGHTING,ambient:.90,key:2.30,fill:.80,rim:.30})
+});
+async function exactWarmHandBinding(kind,data){
+  if(kind!=='hand'||!globalThis.crypto?.subtle)return null;
+  try{
+    const digest=await globalThis.crypto.subtle.digest('SHA-256',data);
+    const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    return hex===WARM_HAND_SHA256?WARM_HAND_BINDING:null;
+  }catch{return null;}
+}
+function exactAuthoredHand(mesh,kind,binding){
+  if(kind!=='hand'||binding!==WARM_HAND_BINDING)return null;
+  const parts=[];mesh.traverse(object=>{if(object.isMesh)parts.push(object);});
+  if(parts.length!==2)return null;
+  const body=parts.find(object=>object.name==='Hand18cm_GrayWhite'),grid=parts.find(object=>object.name==='Hand_SparseGrid');
+  const match=(object,vertices,indices,materialName)=>!!object
+    &&object.geometry?.getAttribute('position')?.count===vertices
+    &&object.geometry?.index?.count===indices
+    &&object.material?.isMeshStandardMaterial&&object.material.name===materialName
+    &&object.morphTargetDictionary?.ArrivalOpen===0&&object.morphTargetDictionary?.ArrivalGathered===1;
+  if(!match(body,4488,4734,'Opaque gray-white matte')||!match(grid,6728,10092,'Subtle gray-white topology')
+    ||body.material===grid.material||body.userData.reference_length_m!==.18||body.userData.calibration_morph!=='ArrivalOpen'
+    ||body.userData.calibration_morph_weight!==1)return null;
+  return {body,grid};
+}
+
+
 export const REFERENCE_SPECS=Object.freeze({
   hand:{path:'gallery/scale-reference/hand-18cm-technical.glb',meters:.18,rotation:Math.PI+32*Math.PI/180},
   human:{path:'gallery/scale-reference/human-180cm.glb',meters:1.8,rotation:32*Math.PI/180},
@@ -20,16 +54,18 @@ export async function loadScaleReference(kind,signal){
   const spec=REFERENCE_SPECS[kind],url=new URL(assetURL(spec.path));
   const response=await fetch(url,{signal});if(!response.ok)throw new Error('Scale reference '+response.status);
   const data=await response.arrayBuffer();signal?.throwIfAborted();
+  const handBinding=kind==='hand'?await exactWarmHandBinding(kind,data):null;signal?.throwIfAborted();
   const gltf=await new GLTFLoader().parseAsync(data,new URL('.',url).href);
   if(signal?.aborted){disposeReferenceRoot(gltf.scene);signal.throwIfAborted();}
   gltf.parser?.cache?.removeAll();
-  return new ScaleCompanion(gltf.scene,kind);
+  return new ScaleCompanion(gltf.scene,kind,handBinding);
 }
 
 /** An authored, calibrated mesh, never fitted independently from its subject. */
 export class ScaleCompanion {
-  constructor(mesh,kind){
-    this.kind=kind;this.spec=REFERENCE_SPECS[kind];this.height=this.spec.meters;this.lighting=kind==='hand'?HAND_PRESENTATION.lighting:REFERENCE_LIGHTING;
+  constructor(mesh,kind,handBinding=null){
+    const warmHand=exactAuthoredHand(mesh,kind,handBinding);
+    this.kind=kind;this.spec=REFERENCE_SPECS[kind];this.height=this.spec.meters;this.lighting=warmHand?WARM_HAND_PRESENTATION.lighting:kind==='hand'?HAND_PRESENTATION.lighting:REFERENCE_LIGHTING;
     this.root=new THREE.Group();this.root.name='calibrated-scale-reference';
     this.body=new THREE.Group();this.body.add(mesh);this.body.rotation.y=this.spec.rotation;this.root.add(this.body);
     this.materials=[];this.morphs=[];this.presentationUniforms={referenceReveal:{value:0},referenceGlow:{value:0},referenceHeight:{value:this.height},referenceGround:{value:0}};
@@ -37,11 +73,14 @@ export class ScaleCompanion {
       if(object.isMesh){
         object.userData.referenceTopology=/SparseGrid/i.test(object.name);
         object.castShadow=!object.userData.referenceTopology;object.receiveShadow=true;
+        // Keep the calibrated topology mesh and morphs in the reference tree;
+        // only suppress rendering of the known cosmetic hand grid.
+        if(warmHand&&object===warmHand.grid)object.visible=false;
       }
       for(const material of Array.isArray(object.material)?object.material:[object.material])if(material){
         const grid=!!object.userData.referenceTopology;
         if(object.isMesh){
-          material.color.setRGB(...(grid?HAND_PRESENTATION.gridLinearRGB:HAND_PRESENTATION.bodyLinearRGB),THREE.LinearSRGBColorSpace);
+          material.color.setRGB(...(warmHand&&object===warmHand.body?WARM_HAND_PRESENTATION.bodyLinearRGB:grid?HAND_PRESENTATION.gridLinearRGB:HAND_PRESENTATION.bodyLinearRGB),THREE.LinearSRGBColorSpace);
           // One prepared shader/depth mode for entry, settled view and exit.
           // Closed front surfaces prevent the back-face cage seen during fades.
           material.transparent=true;material.depthWrite=true;material.forceSinglePass=true;
