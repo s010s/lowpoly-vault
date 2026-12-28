@@ -1,4 +1,5 @@
 import {verifyIdleRelease} from './idle-release.mjs';
+import {resolveGlbRoles} from './glb-roles.mjs';
 /** Integration of already-reviewed models: existence, one build, packaging. Not model QA. */
 import assert from 'node:assert/strict';
 import {checkGlbSizes} from './glb-size-gate.mjs';
@@ -81,7 +82,7 @@ export async function buildSimple(){
  }
  console.log(`Pages space optimization: static ZIP bundles omitted (client-side ZIP enabled); ${previewById.size} preview paths mapped to canonical detail posters.`);
  manifest=await deliverLegacyMedia(manifest);
- const changedAssets=manifest.assets.filter(a=>byteBudget.changed_ids.includes(a.id));
+ const changedAssets=manifest.assets.filter(a=>byteBudget.changed_ids.includes(a.id)||resolveGlbRoles(a).split);
  if(changedAssets.length)await checkGlbSizes({assets:changedAssets},{root:'dist'});
  await writeFile('dist/glb-byte-budget.json',JSON.stringify(byteBudget,null,2)+'\n');
  await writeFile('dist/glb-material-gate.json',JSON.stringify(materialGate,null,2)+'\n');

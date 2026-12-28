@@ -1,4 +1,5 @@
 import {releaseCatalogPath} from '../release-catalog-path.js';
+import {resolveGlbRoles} from '../glb-roles.mjs';
 /** Build-time presentation resolution. Provenance remains in the full manifest;
  * the browser receives the exact display fields after these source-bound checks. */
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -29,7 +30,12 @@ export function prepareModels(manifest,resources={}, {allowReview=false}={}) {
 export const DISPLAY_FIELDS=['id','name','category','collection','worlds','packs','glb','blend','preview','glb_bytes','blend_bytes','dimensions','units','axes','blender_unit_scale','triangles','description','reconstruction_notes','scientific_scope','sources','source_url','author','license','downloads','galleryPosters','wheelSpec','detailPresentation','desktopHeadingBounds'];
 export function createGalleryCatalog(manifest,resources, {index=createCatalog(manifest).index,allowReview=false}={}){
  const prepared=prepareModels(manifest,resources,{allowReview});
- const assets=prepared.map(asset=>({...Object.fromEntries(DISPLAY_FIELDS.filter(key=>asset[key]!==undefined).map(key=>[key,asset[key]])),sha256:{glb:asset.sha256?.glb}}));
+ const assets=prepared.map(asset=>{
+  const roles=resolveGlbRoles(asset);
+  return {...Object.fromEntries(DISPLAY_FIELDS.filter(key=>asset[key]!==undefined).map(key=>[key,asset[key]])),
+    ...(roles.split?{web_glb:roles.web.path,web_glb_bytes:roles.web.bytes,web_glb_source_sha256:roles.raw.sha256,credits_bytes:asset.credits_bytes}:{}),
+    sha256:{glb:asset.sha256?.glb,...(roles.split?{web_glb:roles.web.sha256,blend:asset.sha256?.blend,credits:asset.sha256?.credits}:{})}};
+ });
  const result={version:1,kind:'gallery-display-v1',total:assets.length,review_only:manifest.review_only===true,assets,worlds:index.worlds,packs:index.packs};
  validateGalleryModels(result,{allowReview});validateGalleryCatalog(result,assets,{reviewOnly:result.review_only});return result;
 }

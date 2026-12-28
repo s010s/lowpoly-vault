@@ -20,6 +20,10 @@ export const ACTIVE_CODE_TESTS=Object.freeze([
  'site/gallery/tests/formal-catalog-labels-test.mjs',
  'site/idle-release.test.mjs',
  'site/glb-material-gate-test.mjs',
+ 'site/glb-roles.test.mjs',
+ 'site/glb-web-pair.test.mjs',
+ 'site/glb-render-identity.test.mjs',
+ 'site/glb-split-delivery.test.mjs',
  'site/home-startup-test.mjs',
  'site/unified-delivery-contract-test.mjs',
 ]);
