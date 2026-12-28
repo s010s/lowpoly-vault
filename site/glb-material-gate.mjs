@@ -7,7 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {readdir,readFile,realpath,stat} from 'node:fs/promises';
 import {basename,dirname,extname,join,relative,resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {MAX_GLB_BYTES} from './glb-size-gate.mjs';
+import {MAX_GLB_BYTES,glbRolesChanged,verifyDeclaredSplitPair} from './glb-size-gate.mjs';
+import {resolveGlbRoles} from './glb-roles.mjs';
 
 export {MAX_GLB_BYTES};
 export const MAX_NONMETAL_METALLIC_FACTOR=0.1;
@@ -239,14 +240,49 @@ export async function checkGitChangedGlbs({
   const full=resolve(repoRoot,rel);
   try{if((await stat(full)).isFile())existing.push(rel);}catch{}
  }
- const report=await checkGlbPaths(existing.map(rel=>resolve(repoRoot,rel)),{root:repoRoot,maxMetallic,maxBytes,whitelist,rejectSymlinks:true});
+ const baselineRef=baseRef||'HEAD';
+ const changedAny=new Set([...git('diff','--name-only','-z',baselineRef,'--').split('\0'),...git('ls-files','--others','--exclude-standard','-z').split('\0')]);
+ const manifestPath='assets/manifest.json';
+ let manifest=null;
+ try{manifest=JSON.parse(await readFile(resolve(repoRoot,manifestPath),'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
+ const currentPairs=[],handled=new Set();
+ if(manifest){
+  if(!Array.isArray(manifest.assets))throw new Error('Invalid material-check manifest');
+  let oldById=new Map();
+  if(changedAny.has(manifestPath)){
+   const priorEntry=git('ls-tree','--name-only',baselineRef,'--',manifestPath).trim();
+   if(priorEntry){const prior=JSON.parse(git('show',baselineRef+':'+manifestPath));if(!Array.isArray(prior.assets))throw new Error('Malformed baseline material manifest');oldById=new Map(prior.assets.map(a=>[a.id,a]));}
+  }
+  for(const a of manifest.assets){
+   const roles=resolveGlbRoles(a),old=oldById.get(a.id);
+   const transitionedToLegacy=old&&resolveGlbRoles(old).split&&!roles.split;
+   const touched=changedAny.has(manifestPath)||changedAny.has(roles.raw.path)||changedAny.has(roles.web.path);
+   if((roles.split&&touched)||transitionedToLegacy){
+    handled.add(roles.raw.path);handled.add(roles.web.path);
+    currentPairs.push({...await checkGlbMaterialAsset(a,{root:repoRoot,maxMetallic,maxBytes,whitelist}),path:roles.raw.path});
+   }
+  }
+ }
+ const ordinary=existing.filter(rel=>!handled.has(rel));
+ const report=await checkGlbPaths(ordinary.map(rel=>resolve(repoRoot,rel)),{root:repoRoot,maxMetallic,maxBytes,whitelist,rejectSymlinks:true});
+ const results=[...report.results.map((r,i)=>({...r,path:ordinary[i]})),...currentPairs];
+ const failures=results.filter(f=>!f.ok);
  return {
-  ...report,
-  mode:'git-changed',
-  base_ref:baseRef||'HEAD',
-  results:report.results.map((r,i)=>({...r,path:existing[i]})),
-  failures:report.failures.map(f=>({...f,path:relative(repoRoot,f.path)})),
+  ...report,status:failures.length?'FAIL':'PASS',checked_count:results.length,
+  passed_count:results.length-failures.length,failed_count:failures.length,
+  mode:'git-changed',base_ref:baselineRef,results,failures,
  };
+}
+
+export async function checkGlbMaterialAsset(asset,{root=process.cwd(),maxMetallic=MAX_NONMETAL_METALLIC_FACTOR,maxBytes=MAX_GLB_BYTES,whitelist=TRUE_METAL_WHITELIST}={}){
+ const roles=resolveGlbRoles(asset);
+ if(!roles.split)return checkGlbFile(resolve(root,asset.glb),{id:asset.id,root,maxMetallic,maxBytes,whitelist,rejectSymlinks:true});
+ try{
+  const pair=await verifyDeclaredSplitPair(root,asset);
+  const raw=inspectGlbBuffer(pair.raw,{id:asset.id,maxMetallic,maxBytes:null,whitelist});
+  const web=inspectGlbBuffer(pair.web,{id:asset.id,maxMetallic,maxBytes:Math.min(MAX_GLB_BYTES,maxBytes>0?maxBytes:MAX_GLB_BYTES),whitelist});
+  return {...raw,path:roles.raw.path,ok:raw.ok&&web.ok,bytes:pair.raw.length,raw_bytes:pair.raw.length,web_bytes:pair.web.length,web_path:roles.web.path,pair_verified:true,violations:[...raw.violations.map(v=>({...v,role:'raw'})),...web.violations.map(v=>({...v,role:'web'}))]};
+ }catch(error){return {ok:false,id:asset.id,path:asset.glb,bytes:0,exempt:false,materials:[],violations:[{code:'invalid_web_glb_pair',message:error.message}]};}
 }
 
 export async function checkReleaseGlbMaterials({
@@ -272,7 +308,7 @@ export async function checkReleaseGlbMaterials({
   ...git('ls-files','--others','--exclude-standard','-z').split('\0'),
  ]);
  const baselineTracked=new Set(git('ls-tree','-r','--name-only','-z',baselineCommit).split('\0'));
- const required=[],seen=new Set();
+ const required=[],unchangedSplit=[],seen=new Set();
  let unchanged=0;
  for(const a of manifest.assets){
   if(!a||typeof a.id!=='string'||!a.id||seen.has(a.id))throw new Error('Missing or duplicate current asset ID');
@@ -281,14 +317,13 @@ export async function checkReleaseGlbMaterials({
   if(typeof p!=='string'||!p.endsWith('.glb')||p.startsWith('/')||/[\\\u0000-\u001f?#%:]/.test(p)||p.split('/').some(x=>!x||x==='.'||x==='..')){
    throw new Error(`Unsafe GLB path: ${a.id}`);
   }
-  const replacement=!b||b.glb!==p||b.sha256?.glb!==a.sha256?.glb||changed.has(p)||!baselineTracked.has(p);
+  const replacement=glbRolesChanged(b,a,changed,baselineTracked);
   if(replacement)required.push(a);
-  else unchanged++;
+  else {unchanged++;if(resolveGlbRoles(a).split)unchangedSplit.push(a);}
  }
  const results=[];
- for(const a of required){
-  const full=resolve(root,a.glb);
-  const res=await checkGlbFile(full,{id:a.id,root,maxMetallic,maxBytes,whitelist,rejectSymlinks:true});
+ for(const a of [...required,...unchangedSplit]){
+  const res=await checkGlbMaterialAsset(a,{root,maxMetallic,maxBytes,whitelist});
   results.push({...res,path:a.glb});
  }
  const failures=results.filter(r=>!r.ok);
@@ -302,13 +337,14 @@ export async function checkReleaseGlbMaterials({
   changed_count:required.length,
   changed_ids:required.map(a=>a.id),
   unchanged_count:unchanged,
+  split_verified_unchanged:unchangedSplit.map(a=>a.id),
   passed_count:results.length-failures.length,
   failed_count:failures.length,
   failures,
  };
  if(failures.length){
   const summary=failures.map(f=>`${f.id} (${f.path}): ${f.violations.map(v=>v.message).join('; ')}`).join('\n');
-  const error=new Error(`GLB material gate failed (${failures.length}/${required.length} changed assets):\n${summary}`);
+  const error=new Error(`GLB material gate failed (${failures.length}/${results.length} checked assets):\n${summary}`);
   error.report=report;
   throw error;
  }
@@ -354,7 +390,7 @@ async function runCli(argv){
   }else{
    const results=[];
    for(const a of manifest.assets){
-    results.push(await checkGlbFile(resolve(a.glb),{id:a.id,root:process.cwd(),maxBytes:opts.maxBytes,maxMetallic:opts.maxMetallic,rejectSymlinks:true}));
+    results.push(await checkGlbMaterialAsset(a,{root:process.cwd(),maxBytes:opts.maxBytes,maxMetallic:opts.maxMetallic}));
    }
    const failures=results.filter(r=>!r.ok);
    report={status:failures.length?'FAIL':'PASS',checked_count:results.length,passed_count:results.length-failures.length,failed_count:failures.length,limit_bytes:opts.maxBytes,max_metallic:opts.maxMetallic,whitelist:[...TRUE_METAL_WHITELIST],results,failures};

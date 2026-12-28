@@ -8,6 +8,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {releaseCatalogPath} from './release-catalog-path.js';
 import {creditText} from './asset-delivery.mjs';
+import {resolveGlbRoles} from './glb-roles.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const escapeHTML = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -129,14 +130,17 @@ export async function checkDelivery({
   assert(!marker.gallery_path||['assets/gallery.json',pinnedGallery].includes(marker.gallery_path), 'Wrong gallery release path');
   if(marker.catalog_path) assert.equal(marker.catalog_path,releaseCatalogPath('catalog',marker.gallery_path===pinnedGallery?expectedSha:''),'Wrong detail catalog release path');
   const gallery = await (await get(marker.gallery_path||'assets/gallery.json')).json();
-  assert.deepEqual(live.assets.map(a => [a.id, a.glb, a.sha256.glb]), source.assets.map(a => [a.id, a.glb, a.sha256.glb]), 'Live catalog differs from pinned commit');
+  const roleIdentity=a=>{const r=resolveGlbRoles(a);return r.split?[a.id,r.raw.path,r.raw.sha256,r.raw.bytes,r.web.path,r.web.sha256,r.web.bytes]:[a.id,a.glb,a.sha256.glb];};
+  assert.deepEqual(live.assets.map(roleIdentity),source.assets.map(roleIdentity),'Live catalog differs from pinned commit');
+  assert.deepEqual(gallery.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),source.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),'Gallery web roles differ from pinned commit');
   assert.equal(marker.models, source.assets.length);
   assert.equal(gallery.assets.length, source.assets.length);
   const old = new Map(baseline.assets.map(a => [a.id,a]));
   const packageInput = (a,manifest)=>JSON.stringify([a.glb?.split('/').at(-1),a.sha256?.glb,a.blend?.split('/').at(-1),a.sha256?.blend,creditText(a,manifest)]);
   const selected = source.assets.filter(a => {
     const prior=old.get(a.id);
-    return prior?.sha256.glb!==a.sha256.glb ||
+    return prior?.sha256.glb!==a.sha256.glb || (prior&&JSON.stringify(roleIdentity(prior))!==JSON.stringify(roleIdentity(a))) ||
+      (prior&&resolveGlbRoles(a).split&&JSON.stringify([a.blend,a.sha256?.blend,a.file_sizes?.blend,creditText(a,source)])!==JSON.stringify([prior.blend,prior.sha256?.blend,prior.file_sizes?.blend,creditText(prior,baseline)])) ||
       (a.zipVersioned===true&&(prior.zipVersioned!==true||packageInput(a,source)!==packageInput(prior,baseline)));
   });
   assert(selected.length > 0, 'No changed models selected');
@@ -166,8 +170,31 @@ export async function checkDelivery({
       const asset = selected[next++];
       const row = {id: asset.id, change: old.has(asset.id) ? 'replacement' : 'new', status: 'RUNNING', posters: [], pages: []};
       try {
-        row.glb = await binary(asset.glb, asset.sha256.glb, asset.file_sizes.glb);
+        const roles=resolveGlbRoles(asset);
+        row.glb = await binary(asset.glb, asset.sha256.glb, roles.split?roles.raw.bytes:asset.file_sizes.glb);
         const shown = display.get(asset.id);
+        if(roles.split){
+          row.web_glb=await binary(roles.web.path,roles.web.sha256,roles.web.bytes);
+          assert.deepEqual(roleIdentity(shown),roleIdentity(asset),'Gallery paired roles differ');
+          const deliveredRoleAsset=liveAssets.get(asset.id);
+          assert.equal(deliveredRoleAsset?.downloads?.glb,roles.raw.path,'Raw download role differs');
+          assert.equal(shown?.downloads?.glb,roles.raw.path,'Gallery raw download role differs');
+          for(const data of [shown,deliveredRoleAsset]){
+            assert.equal(data?.blend,asset.blend,'Blend role path differs');
+            assert.equal(data?.downloads?.blend,asset.blend,'Blend download role differs');
+            assert.equal(data?.sha256?.blend,asset.sha256.blend,'Blend role SHA differs');
+            assert.equal(data?.blend_bytes??data?.file_sizes?.blend,asset.file_sizes?.blend??asset.blend_bytes,'Blend role bytes differ');
+          }
+          row.blend=await binary(asset.blend,asset.sha256.blend,asset.file_sizes?.blend??asset.blend_bytes);
+          const credits=Buffer.from(creditText(asset,source),'utf8'),creditsPath=`assets/downloads/${asset.id}-CREDITS.txt`;
+          assert.equal(deliveredRoleAsset?.downloads?.credits,creditsPath,'Credits download path changed');
+          assert.equal(deliveredRoleAsset?.sha256?.credits,sha(credits),'Delivered credits identity missing or differs');
+          assert.equal(shown?.sha256?.credits,sha(credits),'Gallery credits identity missing or differs');
+          assert.equal(shown?.downloads?.credits,creditsPath,'Gallery credits download path differs');
+          assert.equal(shown?.credits_bytes,credits.length,'Gallery credits length differs');
+          assert.equal(deliveredRoleAsset?.credits_bytes,credits.length,'Manifest credits length differs');
+          row.credits=await binary(creditsPath,sha(credits),credits.length);
+        }
         assert.equal(shown?.sha256.glb, asset.sha256.glb, 'Gallery GLB differs');
         const delivered=liveAssets.get(asset.id),bundle=delivered?.downloads?.bundle;
         if(asset.zipVersioned===true) {
@@ -191,6 +218,12 @@ export async function checkDelivery({
           assert(hasLocalizedHeading(html, asset.name[language]), `Localized name missing: ${path}`);
           const targets = anchorTargets(html, new URL(path, base));
           assert(targets.includes(new URL(asset.glb, base).href), `GLB link missing: ${path}`);
+          if(roles.split){
+            const webURL=new URL(roles.web.path,base);
+            assert(!targets.some(t=>{const u=new URL(t);return u.origin===webURL.origin&&u.pathname===webURL.pathname;}),`Web GLB must not be a download link: ${path}`);
+            assert(targets.includes(new URL(asset.blend,base).href),`Blend link missing: ${path}`);
+            assert(targets.includes(new URL(`assets/downloads/${asset.id}-CREDITS.txt`,base).href),`Credits link missing: ${path}`);
+          }
           if(bundle) assert(targets.includes(new URL(bundle,base).href), `ZIP link missing: ${path}`);
           assert(targets.includes('https://creativecommons.org/licenses/by/4.0/'), `License link missing: ${path}`);
           row.pages.push({path, language, http_status: response.status, bytes: Buffer.byteLength(html), sha256: sha(html), checks: ['localized-name', 'selected-glb-link', 'CC-BY-4.0-link']});

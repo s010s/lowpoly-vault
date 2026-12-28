@@ -1,3 +1,4 @@
+import {renderIdentity,verifyRenderBytes,identityFailure} from './glb-render-identity.mjs';
 import { CARD_RENDER_PRESET, cameraDirection } from './render-preset.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -249,14 +250,20 @@ export class ModelStage {
   }
 
   /** Resolves false for superseded/aborted work; actual loading errors reject. */
-  show(host, url, { mode = 'hover', signal, onStatus, metadata, initialView, presentationReady } = {}) {
+  show(host, url, { mode = 'hover', signal, onStatus, metadata, initialView, presentationReady, asset, resolveURL } = {}) {
     if (this._disposed) return Promise.reject(new Error('ModelStage has been disposed'));
     if (!host || !url) return Promise.reject(new Error('A model host and URL are required'));
     const absoluteURL = new URL(url, document.baseURI).href;
+    let identity=null;
+    if(asset)try{
+      identity=renderIdentity(asset,resolveURL??(p=>p));
+      if(identity.sourceURL!==absoluteURL)throw identityFailure('MODEL_IDENTITY_MISSING','Preview URL differs from the selected web role');
+    }catch(error){this.hide();return Promise.reject(error);}
+    const resourceKey=identity?.key??absoluteURL;
     const held = this._activeResource || this._pendingResource;
     // Oversized assets are never cached. A direct same-URL handoff can still
     // transfer their single lease instead of decoding them a second time.
-    const transferred = held?.url === absoluteURL && !held.cached ? held : null;
+    const transferred = held?.key === resourceKey && !held.cached ? held : null;
     if (transferred) transferred.leases++;
     this.hide();
     this._pendingResource = transferred;
@@ -273,6 +280,7 @@ export class ModelStage {
     };
     this._statusCallback = onStatus;
     this._url = absoluteURL;
+    this._assetId=identity?asset.id:null;this._assetIdentityKey=identity?.key??null;
     this._inView = true;
     this._viewTouched = false;
     this._wireframe = false;
@@ -295,19 +303,19 @@ export class ModelStage {
       if (!current()) return false;
       let entry;
       try {
-        entry = this._pendingResource || this._resources.get(absoluteURL);
+        entry = this._pendingResource || this._resources.get(resourceKey);
         const cacheHit = Boolean(entry);
         // New cache leases wait for the presentation gate. An oversized transfer
         // owns one cancellable pending lease, released by hide like an active one.
-        const bytes = entry ? null : await this._bytes(absoluteURL, controller.signal);
+        const bytes = entry ? null : await this._bytes(absoluteURL, controller.signal,resourceKey,identity);
         if (presentationReady) await waitForPresentation(presentationReady, controller.signal);
         if (!current()) return false;
         if (entry) {
           this._diagnostics.decodedCacheHits++;
           this._diagnostics.resourceReuses++;
           if (entry.cached) {
-            this._resources.delete(absoluteURL);
-            this._resources.set(absoluteURL, entry);
+            this._resources.delete(resourceKey);
+            this._resources.set(resourceKey, entry);
           }
         } else {
           const parseStarted = now();
@@ -319,7 +327,7 @@ export class ModelStage {
           catch (error) {
             // A successful HTTP response can still contain a transient error
             // page or corrupt bytes. An explicit retry must get fresh bytes.
-            this._forgetBytes(absoluteURL);
+            this._forgetBytes(resourceKey);
             throw error;
           }
           finally {
@@ -331,8 +339,8 @@ export class ModelStage {
             this._disposeGLTF(gltf);
             return false;
           }
-          try { entry = this._resource(absoluteURL, gltf); }
-          catch (error) { this._forgetBytes(absoluteURL); throw error; }
+          try { entry = this._resource(absoluteURL, gltf,resourceKey); }
+          catch (error) { this._forgetBytes(resourceKey); throw error; }
         }
         // The stage owns one lease; the LRU independently owns a cache reference.
         // Eviction can drop only unleased entries, never attached detail geometry.
@@ -385,7 +393,7 @@ export class ModelStage {
     return operation;
   }
 
-  _resource(url, gltf) {
+  _resource(url, gltf,key=url) {
     const resources = collectResources(gltf);
     try {
       const bounds = new THREE.Box3().setFromObject(gltf.scene);
@@ -395,7 +403,7 @@ export class ModelStage {
       // Release the loader dependency cache, which otherwise retains GLB buffers.
       gltf.parser?.cache?.removeAll();
       gltf.parser = null;
-      return { url, gltf, resources, size, center: bounds.getCenter(new THREE.Vector3()),
+      return { url,key,gltf, resources, size, center: bounds.getCenter(new THREE.Vector3()),
         leases: 0, cached: false, disposed: false,
         wireframes: new Map([...resources.materials].filter(material => 'wireframe' in material).map(material => [material, material.wireframe])) };
     } catch (error) { this._disposeGLTF(gltf, resources); throw error; }
@@ -407,13 +415,13 @@ export class ModelStage {
     while (this._resources.size >= MODEL_STAGE_LIMITS.decodedEntries || bytes() + entry.resources.estimatedBytes > MODEL_STAGE_LIMITS.decodedBytes) {
       const oldest = [...this._resources.values()].find(item => item.leases === 0);
       if (!oldest) return; // An active lease is never a candidate for eviction.
-      this._resources.delete(oldest.url);
+      this._resources.delete(oldest.key??oldest.url);
       oldest.cached = false;
       this._diagnostics.evictedScenes++;
       this._disposeResource(oldest);
     }
     entry.cached = true;
-    this._resources.set(entry.url, entry);
+    this._resources.set(entry.key??entry.url, entry);
   }
 
   _disposeResource(entry) {
@@ -448,12 +456,12 @@ export class ModelStage {
     stats.uncachedActiveScenes = [...all].filter(entry => !entry.cached).length;
   }
 
-  async _bytes(url, signal) {
+  async _bytes(url, signal,key=url,identity=null) {
     if (signal.aborted) throw abortError();
-    const cached = this._cache.get(url);
+    const cached = this._cache.get(key);
     if (cached) {
-      this._cache.delete(url);
-      this._cache.set(url, cached);
+      this._cache.delete(key);
+      this._cache.set(key, cached);
       this._diagnostics.byteCacheHits++;
       return cached;
     }
@@ -466,6 +474,7 @@ export class ModelStage {
       if (!response.ok) throw new Error(`Unable to load model (${response.status})`);
       const bytes = await response.arrayBuffer();
       if (signal.aborted) throw abortError();
+      if(identity)await verifyRenderBytes(bytes,identity,signal);
       this._diagnostics.networkBytes += bytes.byteLength;
       if (bytes.byteLength <= MODEL_STAGE_LIMITS.encodedBytes) {
         while (this._cache.size >= MODEL_STAGE_LIMITS.encodedEntries || this._diagnostics.cacheBytes + bytes.byteLength > MODEL_STAGE_LIMITS.encodedBytes) {
@@ -474,7 +483,7 @@ export class ModelStage {
           this._cache.delete(oldest);
           this._diagnostics.cacheBytes -= entry.byteLength;
         }
-        this._cache.set(url, bytes);
+        this._cache.set(key, bytes);
         this._diagnostics.cacheBytes += bytes.byteLength;
         this._diagnostics.cacheEntries = this._cache.size;
       }
@@ -687,7 +696,8 @@ export class ModelStage {
     context.drawImage(source, square ? (source.width - side) / 2 : 0,
       square ? (source.height - side) / 2 : 0, width, height, 0, 0, canvas.width, canvas.height);
     canvas.__presentation = this.presentationInfo;
-    canvas.dataset.assetId = new URL(this._url).pathname.split('/').at(-1).replace(/\.glb$/, '');
+    canvas.dataset.assetId = this._assetId??new URL(this._url).pathname.split('/').at(-1).replace(/\.glb$/, '');
+    if(this._assetIdentityKey)canvas.dataset.modelIdentity=this._assetIdentityKey;
     canvas.className = 'model-handoff'; canvas.setAttribute('aria-hidden', 'true');
     return canvas;
   }
@@ -866,6 +876,7 @@ export class ModelStage {
     this._host = null;
     this._statusCallback = null;
     this._url = null;
+    this._assetId=null;this._assetIdentityKey=null;
     this._diagnostics.activeMode = this._diagnostics.activeURL = null;
   }
 

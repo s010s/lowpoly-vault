@@ -1,4 +1,5 @@
 import {releaseCatalogBase,releaseCatalogPath} from './release-catalog-path.js';
+import {resolveGlbRoles} from './glb-roles.mjs';
 /** Derived browsing data only. This module never discovers assets or approves QA. */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -33,6 +34,7 @@ export function createCatalog(manifest, { name = 'catalog', approvedOnly = false
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(asset.id || '') || ids.has(asset.id)) {
       throw new Error(`Invalid or duplicate catalog asset id: ${asset.id}`);
     }
+    resolveGlbRoles(asset);
     ids.add(asset.id);
     if (!asset.name || !asset.category || !asset.collection || !relativePreviewPath(asset.preview) || !relativeAssetPath(asset.glb)) {
       throw new Error(`Invalid catalog browsing fields: ${asset.id}`);
@@ -51,6 +53,7 @@ export function createCatalog(manifest, { name = 'catalog', approvedOnly = false
     preview: asset.card_preview || asset.preview,
     ...(asset.card_preview?{card_preview:asset.card_preview}:{}),
     glb: asset.glb,
+    ...(resolveGlbRoles(asset).split?{glb_bytes:resolveGlbRoles(asset).raw.bytes,web_glb:asset.web_glb,web_glb_bytes:asset.web_glb_bytes,web_glb_source_sha256:asset.web_glb_source_sha256,sha256:{glb:asset.sha256.glb,web_glb:asset.sha256.web_glb}}:{}),
     triangles: Number.isFinite(asset.triangles) ? asset.triangles : null,
     detail: `${prefix}/details/${asset.id}.json`
   }));

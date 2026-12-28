@@ -4,6 +4,8 @@ on:
     paths:
       - site/ci-release-delivery.mjs
       - site/ci-release-delivery.test.mjs
+      - site/glb-roles.mjs
+      - site/asset-delivery.mjs
       - .github/workflows/release-delivery.yml
   workflow_run:
     workflows: ['Validate gallery and deploy to Cloudflare']
@@ -26,6 +28,7 @@ jobs:
             package.json
             site/release-catalog-path.js
             site/asset-delivery.mjs
+            site/glb-roles.mjs
             site/curation.js
             site/routes.js
             site/catalog-data.json

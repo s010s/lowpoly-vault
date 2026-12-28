@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {meshoptDecoder} from '../meshopt-decoder.js';
 import {assetURL} from './urls.js';
+import {renderIdentity,verifyRenderBytes,identityFailure} from '../glb-render-identity.mjs';
 import {DetailRenderer} from './detail-renderer.js';
 import {previewTurnAngle} from './hover-turntable.js';
 import {mountSpecimen,inspectClips,disposeSkeletons} from './idle-playback.js';
@@ -44,30 +45,21 @@ export class DesktopIdleRenderer extends DetailRenderer {
   this.motion.addEventListener('change',this.playbackInputsChanged);
   document.addEventListener('visibilitychange',this.playbackInputsChanged);
  }
- async loadResource(asset,signal,priority){
-  const expected=asset.sha256?.glb,sourceURL=new URL(assetURL(asset.glb)).href;
-  const failure=(code,message)=>Object.assign(new Error(message),{code});
-  if(!/^[a-f0-9]{64}$/.test(expected||''))throw failure('MODEL_IDENTITY_MISSING','This model has no valid expected version digest');
-  if(this.cache.has(asset.id)){
-   const e=this.cache.get(asset.id);this.cache.delete(asset.id);
-   if(e.sha256===expected&&e.sourceURL===sourceURL){this.cache.set(asset.id,e);return e;}
-   this.retiredEntries.add(e);this.releaseRetiredEntries();
+ async loadResource(asset,signal,priority,identity=renderIdentity(asset,assetURL)){
+  const {sourceURL,semanticSha,key}=identity;
+  if(this.cache.has(key)){
+   const e=this.cache.get(key);this.cache.delete(key);this.cache.set(key,e);return e;
   }
-  if(!globalThis.crypto?.subtle)throw failure('MODEL_INTEGRITY_UNAVAILABLE','This browser cannot verify the model version');
+  if(!globalThis.crypto?.subtle)throw identityFailure('MODEL_INTEGRITY_UNAVAILABLE','This browser cannot verify the model version');
   this.stats.requests++;
   const response=await fetch(sourceURL,{signal,priority});if(!response.ok)throw new Error('GLB '+response.status);
-  const bytes=await response.arrayBuffer();if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  let sha256;
-  try{sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}
-  catch{throw failure('MODEL_INTEGRITY_UNAVAILABLE','The model version could not be verified');}
-  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  // Reject before GLTF parsing, caching, model attachment, or first-frame ready.
-  if(sha256!==expected)throw failure('MODEL_VERSION_MISMATCH','Received model bytes do not match the selected version');
-  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',new URL(assetURL(asset.glb))).href);
+  const bytes=await response.arrayBuffer();
+  const transportSha=await verifyRenderBytes(bytes,identity,signal);
+  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',sourceURL).href);
   if(signal?.aborted){this.disposeRoot(gltf.scene);throw new DOMException('Cancelled','AbortError');}
   const {box,idle,skinned}=inspectClips(gltf),size=box.getSize(new THREE.Vector3());
   const buffers=new Set(),textures=new Set();for(const track of idle?.tracks||[]){buffers.add(track.times.buffer);buffers.add(track.values.buffer);}gltf.scene.traverse(o=>{if(o.geometry){for(const a of [...Object.values(o.geometry.attributes),...Object.values(o.geometry.morphAttributes).flat(),o.geometry.index])if(a?.array?.buffer)buffers.add(a.array.buffer);}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)textures.add(v);});const estimatedBytes=[...buffers].reduce((n,b)=>n+b.byteLength,0)+[...textures].reduce((n,t)=>n+Math.ceil((t.image?.width||0)*(t.image?.height||0)*4*4/3),0);
-  const entry={root:gltf.scene,idle,skinned,box,size,sha256,sourceURL,bytes:bytes.byteLength,estimatedBytes};this.cache.set(asset.id,entry);this.stats.cacheEntries=this.cache.size;this.trim(asset.id);return entry;
+  const entry={root:gltf.scene,idle,skinned,box,size,sha256:semanticSha,webSha256:transportSha,identityKey:key,assetId:asset.id,sourceURL,bytes:bytes.byteLength,estimatedBytes};const existing=this.cache.get(key);if(existing){this.retiredEntries.add(entry);this.releaseRetiredEntries();return existing;}this.cache.set(key,entry);this.stats.cacheEntries=this.cache.size;this.trim(key);return entry;
  }
 
  attach(view,asset,entry){

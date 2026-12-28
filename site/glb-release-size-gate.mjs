@@ -2,7 +2,8 @@
 import {execFileSync} from 'node:child_process';
 import {readFile,stat,realpath} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
-import {MAX_GLB_BYTES,checkGlbSizes} from './glb-size-gate.mjs';
+import {MAX_GLB_BYTES,checkGlbSizes,glbRolesChanged,verifyDeclaredSplitPair} from './glb-size-gate.mjs';
+import {resolveGlbRoles} from './glb-roles.mjs';
 export async function checkReleaseGlbSizes({root=process.cwd(),baselineCommit,manifest}={}) {
  root=await realpath(root);
  if(!/^[a-f0-9]{40}$/.test(baselineCommit||'')) throw new Error('Explicit 40-character approved Git baseline commit required');
@@ -25,9 +26,9 @@ export async function checkReleaseGlbSizes({root=process.cwd(),baselineCommit,ma
   const full=resolve(root,p);
   if(await realpath(full)!==full||!full.startsWith(root+sep)) throw new Error(`Symlink GLB path: ${a.id}`);
   const f=await stat(full);if(!f.isFile()||!f.size) throw new Error(`Missing or empty GLB: ${a.id}`);
-  const replacement=!b||b.glb!==p||b.sha256?.glb!==a.sha256?.glb||changed.has(p)||!baselineTracked.has(p);
+  const roles=resolveGlbRoles(a),replacement=glbRolesChanged(b,a,changed,baselineTracked);
   if(replacement)required.push(a);
-  else {unchanged++;if(f.size>MAX_GLB_BYTES)legacyOversize.push({id:a.id,path:p,bytes:f.size,over_bytes:f.size-MAX_GLB_BYTES});}
+  else {unchanged++;if(roles.split)await verifyDeclaredSplitPair(root,a);else if(f.size>MAX_GLB_BYTES)legacyOversize.push({id:a.id,path:p,bytes:f.size,over_bytes:f.size-MAX_GLB_BYTES});}
  }
  const report={baseline_commit:baselineCommit,limit_bytes:MAX_GLB_BYTES,total:manifest.assets.length,changed_count:required.length,changed_ids:required.map(a=>a.id),unchanged_count:unchanged,legacy_oversize:legacyOversize,whole_site_within_budget:false};
  try {if(required.length)await checkGlbSizes({assets:required},{root});}

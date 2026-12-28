@@ -5,16 +5,18 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { catalogMembership } from './curation.js';
 import { validAssetId } from './routes.js';
+import { resolveGlbRoles } from './glb-roles.mjs';
 
 export function assetFileAllowlist(manifest, { skipPreviewIds = null } = {}) {
   if (!manifest || !Array.isArray(manifest.assets)) throw new Error('A supplied manifest is required.');
   const paths = new Set();
   for (const asset of manifest.assets) {
     if (!validAssetId(asset.id)) throw new Error('Invalid asset id.');
-    for (const key of ['glb','blend','preview']) {
+    const roles=resolveGlbRoles(asset);
+    for (const key of ['glb','blend','preview',...(roles.split?['web_glb']:[])]) {
       const path = asset[key];
       if (typeof path !== 'string' || !path.startsWith('assets/') || /[\\\u0000-\u001f?#%]/.test(path) || path.split('/').some(p => p === '.' || p === '..') ||
-        !(key === 'preview' ? ['.png','.jpg','.jpeg','.webp'].includes(extname(path).toLowerCase()) : extname(path) === `.${key}`)) throw new Error(`Unsafe ${key} delivery path: ${asset.id}`);
+        !(key === 'preview' ? ['.png','.jpg','.jpeg','.webp'].includes(extname(path).toLowerCase()) : extname(path) === (key==='web_glb'?'.glb':`.${key}`))) throw new Error(`Unsafe ${key} delivery path: ${asset.id}`);
       if (path.split('/').some(p => /^(qa|experiments?|references?|research)$/i.test(p))) throw new Error(`Non-release directory in asset path: ${path}`);
       if (key !== 'preview' || !skipPreviewIds?.has(asset.id)) paths.add(path);
     }
@@ -26,13 +28,17 @@ export async function enrichManifest(manifest, root = process.cwd(), { verifyHas
   const assetRoot = await realpath(resolve(root,'assets'));
   const assets = [];
   for (const asset of manifest.assets) {
-    const file_sizes = {};
-    for (const key of ['glb','blend','preview']) {
+    const roles=resolveGlbRoles(asset),file_sizes = {};
+    for (const key of ['glb','blend','preview',...(roles.split?['web_glb']:[])]) {
       const source = await realpath(resolve(root, asset[key]));
-      if (!source.startsWith(assetRoot + sep)) throw new Error(`Asset symlink escapes asset root: ${asset[key]}`);
+      if (!source.startsWith(assetRoot + sep) || (roles.split && (key==='web_glb'||key==='glb') && source!==resolve(root,asset[key]))) throw new Error(`Asset symlink escapes asset root: ${asset[key]}`);
       const info = await stat(source);
       if (!info.isFile() || !info.size) throw new Error(`Empty or non-file asset: ${asset[key]}`);
-      if (key !== 'preview') file_sizes[key] = info.size;
+      if (roles.split && (key==='web_glb'||key==='glb')){
+        const pin=key==='web_glb'?roles.web:roles.raw;
+        if(info.size!==pin.bytes||createHash('sha256').update(await readFile(source)).digest('hex')!==pin.sha256)throw new Error(`GLB role pin differs: ${asset[key]}`);
+      }
+      if (key !== 'preview' && key !== 'web_glb') file_sizes[key] = info.size;
       if (verifyHashes && asset.sha256?.[key] && createHash('sha256').update(await readFile(source)).digest('hex') !== asset.sha256[key]) throw new Error(`Asset differs from approved manifest checksum: ${asset[key]}`);
     }
     let material_count;
@@ -93,6 +99,10 @@ export async function deliverManifestAssets(manifest, outDir, { root = process.c
   for (const asset of enriched.assets) {
     const credits = creditText(asset,enriched);
     await writeFile(resolve(outDir,asset.downloads.credits),credits);
+    if(resolveGlbRoles(asset).split){
+      asset.credits_bytes=Buffer.byteLength(credits,'utf8');
+      asset.sha256={...asset.sha256,credits:createHash('sha256').update(credits,'utf8').digest('hex')};
+    }
     if (includeBundles && asset.downloads.bundle) {
       jobs.push({destination:resolve(outDir,asset.downloads.bundle),files:[asset.glb,asset.blend].map(path=>({source:resolve(root,path),name:path.split('/').at(-1)})),credits});
     }

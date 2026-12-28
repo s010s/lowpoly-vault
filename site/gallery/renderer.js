@@ -5,6 +5,7 @@ const DISPLAY_MATERIAL_CANDIDATES={ };
 const DISPLAY_DETAIL_ORIENTATION_CANDIDATES=Object.freeze({});
 import * as THREE from 'three';
 import {assetURL} from './urls.js';
+import {renderIdentity,verifyRenderBytes,identityFailure} from '../glb-render-identity.mjs';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {meshoptDecoder} from '../meshopt-decoder.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -116,15 +117,15 @@ export class PreviewRenderer {
   }
   return {scene,camera,key,floor,grid,contact,shadowViewport,target:new THREE.Vector3(),model:null,asset:null,scale:1};
  }
- async resource(asset,signal,priority='auto'){
+ async resource(asset,signal,priority='auto',role='web'){
   signal?.throwIfAborted();
-  const key=JSON.stringify([asset.id,asset.glb,asset.sha256?.glb]);
+  const identity=renderIdentity(asset,assetURL,role),key=identity.key;
   let transfer=this.pending.get(key);
   if(!transfer){
    const controller=new AbortController();
    transfer={controller,users:0};
    this.pending.set(key,transfer);
-   transfer.promise=this.loadResource(asset,controller.signal,priority).finally(()=>{
+   transfer.promise=this.loadResource(asset,controller.signal,priority,identity).finally(()=>{
     if(this.pending.get(key)===transfer)this.pending.delete(key);
    });
   }
@@ -152,30 +153,21 @@ export class PreviewRenderer {
    transfer.promise.then(value=>{detach();resolve(value);},error=>{detach();reject(error);});
   });
  }
- async loadResource(asset,signal,priority){
-  const expected=asset.sha256?.glb,sourceURL=new URL(assetURL(asset.glb)).href;
-  const failure=(code,message)=>Object.assign(new Error(message),{code});
-  if(!/^[a-f0-9]{64}$/.test(expected||''))throw failure('MODEL_IDENTITY_MISSING','This model has no valid expected version digest');
-  if(this.cache.has(asset.id)){
-   const e=this.cache.get(asset.id);this.cache.delete(asset.id);
-   if(e.sha256===expected&&e.sourceURL===sourceURL){this.cache.set(asset.id,e);return e;}
-   this.retiredEntries.add(e);this.releaseRetiredEntries();
+ async loadResource(asset,signal,priority,identity=renderIdentity(asset,assetURL)){
+  const {sourceURL,semanticSha,key}=identity;
+  if(this.cache.has(key)){
+   const e=this.cache.get(key);this.cache.delete(key);this.cache.set(key,e);return e;
   }
-  if(!globalThis.crypto?.subtle)throw failure('MODEL_INTEGRITY_UNAVAILABLE','This browser cannot verify the model version');
+  if(!globalThis.crypto?.subtle)throw identityFailure('MODEL_INTEGRITY_UNAVAILABLE','This browser cannot verify the model version');
   this.stats.requests++;
   const response=await fetch(sourceURL,{signal,priority});if(!response.ok)throw new Error('GLB '+response.status);
-  const bytes=await response.arrayBuffer();if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  let sha256;
-  try{sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');}
-  catch{throw failure('MODEL_INTEGRITY_UNAVAILABLE','The model version could not be verified');}
-  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  // Reject before GLTF parsing, caching, model attachment, or first-frame ready.
-  if(sha256!==expected)throw failure('MODEL_VERSION_MISMATCH','Received model bytes do not match the selected version');
-  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',new URL(assetURL(asset.glb))).href);
+  const bytes=await response.arrayBuffer();
+  const transportSha=await verifyRenderBytes(bytes,identity,signal);
+  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',sourceURL).href);
   if(signal?.aborted){this.disposeRoot(gltf.scene);throw new DOMException('Cancelled','AbortError');}
   const box=new THREE.Box3().setFromObject(gltf.scene),size=box.getSize(new THREE.Vector3());
   const buffers=new Set(),textures=new Set();gltf.scene.traverse(o=>{if(o.geometry){for(const a of [...Object.values(o.geometry.attributes),o.geometry.index])if(a?.array?.buffer)buffers.add(a.array.buffer);}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)textures.add(v);});const estimatedBytes=[...buffers].reduce((n,b)=>n+b.byteLength,0)+[...textures].reduce((n,t)=>n+Math.ceil((t.image?.width||0)*(t.image?.height||0)*4*4/3),0);
-  const entry={root:gltf.scene,box,size,sha256,sourceURL,bytes:bytes.byteLength,estimatedBytes};this.cache.set(asset.id,entry);this.stats.cacheEntries=this.cache.size;this.trim(asset.id);return entry;
+  const entry={root:gltf.scene,box,size,sha256:semanticSha,webSha256:transportSha,identityKey:key,assetId:asset.id,sourceURL,bytes:bytes.byteLength,estimatedBytes};const existing=this.cache.get(key);if(existing){this.retiredEntries.add(entry);this.releaseRetiredEntries();return existing;}this.cache.set(key,entry);this.stats.cacheEntries=this.cache.size;this.trim(key);return entry;
  }
  releaseRetiredEntries(){
   for(const entry of this.retiredEntries||[]){
@@ -183,7 +175,7 @@ export class PreviewRenderer {
    this.disposeRoot(entry.root);this.retiredEntries.delete(entry);
   }
  }
- trim(pendingId){let total=[...this.cache.values()].reduce((n,e)=>n+e.estimatedBytes,0);for(const [id,entry] of this.cache){if(this.cache.size<=3&&total<=this.stats.cacheByteLimit)break;if(id===pendingId||id===this.detail.asset?.id||id===this.hover?.asset?.id)continue;this.cache.delete(id);total-=entry.estimatedBytes;this.disposeRoot(entry.root);}this.stats.cacheEntries=this.cache.size;this.stats.estimatedCacheBytes=total;}
+ trim(pendingKey){let total=[...this.cache.values()].reduce((n,e)=>n+e.estimatedBytes,0);for(const [key,entry] of this.cache){if(this.cache.size<=3&&total<=this.stats.cacheByteLimit)break;if(key===pendingKey||this.pending?.has(key)||entry===this.detail?.entry||entry===this.hover?.entry||key===this.detailLoadKey||key===this.hoverLoadKey)continue;this.cache.delete(key);total-=entry.estimatedBytes;this.disposeRoot(entry.root);}this.stats.cacheEntries=this.cache.size;this.stats.estimatedCacheBytes=total;}
  disposeView(view){this.detach(view);for(const o of [view.floor,view.grid,view.contact]){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}view.key.shadow.map?.dispose();view.key.shadow.mapPass?.dispose();view.scene.clear();}
 
  disposeRoot(root){const gs=new Set(),ms=new Set();root.traverse(o=>{if(o.geometry)gs.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)ms.add(m);});gs.forEach(g=>g.dispose());ms.forEach(m=>{for(const v of Object.values(m))if(v?.isTexture)v.dispose();m.dispose();});}
@@ -309,10 +301,11 @@ export class PreviewRenderer {
   c.lookAt(this.controls.target);this.resizeCamera(this.detail,this.detail.viewportWidth||c.aspect,this.detail.viewportHeight||1);if(cameraOwned)this.keepResetFramed();this.updateControls();this.draw();
  }
  async select(asset,{presentationReady=Promise.resolve(true),beforeFirstFrame,afterFirstRender}={}){
-  this.cancelDetailFrame();this.cancelCamera(true);const token=++this.token;this.controller?.abort();this.stopHover();this.comparison=false;this.removeReference();this.resetControlSession();
+  this.cancelDetailFrame();this.cancelCamera(true);const token=++this.token;this.detailLoadKey=null;this.controller?.abort();this.stopHover();this.comparison=false;this.removeReference();this.resetControlSession();
   const controller=new AbortController();this.controller=controller;this.detach(this.detail);this.detail.contact.visible=false;this.detail.asset=asset;this.stats.detailId=asset.id;this.stats.detailFirstFrameId=null;this.stats.detailFirstFrameToken=null;this.stats.detailStatus='loading';this.clearDetailPixels();this.draw();
   try{
    if(this.lost)throw new Error('WebGL context is unavailable');
+   this.detailLoadKey=renderIdentity(asset,assetURL).key;
    const entry=await this.resource(asset,controller.signal,'high');if(token!==this.token||controller.signal.aborted){this.stats.stale++;return false;}
    // Poster decode can outlive a lost context or an obsolete selection. Abort
    // releases this gate even if the image never settles, so callers can retire
@@ -332,22 +325,22 @@ export class PreviewRenderer {
   }catch(e){
    if(e.name==='AbortError'||token!==this.token){this.stats.aborted++;return false;}
    this.cancelDetailFrame();this.detach(this.detail);this.detail.contact.visible=false;this.clearDetailPixels();this.draw();this.stats.detailStatus='error';this.onError?.(e,{assetId:asset.id,token});throw e;
-  }
+  }finally{if(token===this.token){this.detailLoadKey=null;this.trim();}}
  }
- suspend(){this.cancelDetailFrame();this.cancelCamera(true);this.comparison=false;this.removeReference();this.markDirty(false);this.onReferenceStateChange?.('idle',null);++this.token;this.controller?.abort();this.stopHover();this.resetControlSession();this.detach(this.detail);this.detail.contact.visible=false;this.stats.detailStatus='suspended';this.clearDetailPixels();this.draw();}
+ suspend(){this.detailLoadKey=null;this.cancelDetailFrame();this.cancelCamera(true);this.comparison=false;this.removeReference();this.markDirty(false);this.onReferenceStateChange?.('idle',null);++this.token;this.controller?.abort();this.stopHover();this.resetControlSession();this.detach(this.detail);this.detail.contact.visible=false;this.stats.detailStatus='suspended';this.clearDetailPixels();this.draw();this.trim();}
 
  async preview(asset,host){
   this.stopHover();if(reduced()||!this.detail.model||document.hidden)return false;const token=++this.hoverToken;this.hoverController=new AbortController();const hover=this.makeView(false);hover.host=host;this.hover=hover;this.stats.hoverId=asset.id;
-  try{const entry=await this.resource(asset,this.hoverController.signal);if(token!==this.hoverToken)return false;await host.querySelector('img').decode().catch(()=>{});if(token!==this.hoverToken)return false;this.attach(hover,asset,entry);if(asset.wheelSpec?.aspect===1){hover.aspect=1;hover.screenShift=0;hover.screenShiftY=0;}else{hover.aspect=WHEEL_ASPECT;this.wheelFrame(hover,asset);installWheelSoftFill(hover,asset,entry,THREE.DirectionalLight,'wheel-hover');}hover.presentation=new HoverPresentation(host);hover.surface=hover.presentation.canvas;this.draw(this.pageBackdrop);this.stats.hoverFirstFrameId=asset.id;return true;}catch(e){if(e.name!=='AbortError')console.warn('Hover fallback',e.message);if(token===this.hoverToken)this.stopHover();return false;}
+  try{this.hoverLoadKey=renderIdentity(asset,assetURL).key;const entry=await this.resource(asset,this.hoverController.signal);if(token!==this.hoverToken)return false;await host.querySelector('img').decode().catch(()=>{});if(token!==this.hoverToken)return false;this.attach(hover,asset,entry);if(asset.wheelSpec?.aspect===1){hover.aspect=1;hover.screenShift=0;hover.screenShiftY=0;}else{hover.aspect=WHEEL_ASPECT;this.wheelFrame(hover,asset);installWheelSoftFill(hover,asset,entry,THREE.DirectionalLight,'wheel-hover');}hover.presentation=new HoverPresentation(host);hover.surface=hover.presentation.canvas;this.draw(this.pageBackdrop);this.stats.hoverFirstFrameId=asset.id;return true;}catch(e){if(e.name!=='AbortError')console.warn('Hover fallback',e.message);if(token===this.hoverToken)this.stopHover();return false;}finally{if(token===this.hoverToken){this.hoverLoadKey=null;this.trim();}}
  }
  revealHover(){return this.hover?.presentation?.reveal()||Promise.resolve(false);}
  animateHover(){if(!this.hover?.model||reduced())return;const start=performance.now();const tick=now=>{const h=this.hover;if(!h?.model||document.hidden||reduced()){this.raf=0;return;}const angle=previewTurnAngle((now-start)/1000);h.model.rotation.y=angle;h.effect?.rotate(angle);this.stats.hoverAngle=angle;this.draw(true);this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);}
 
  hoverView(){if(!this.hover?.model)return null;const p=this.hover.camera.position.clone().sub(this.hover.target);return {azimuth:THREE.MathUtils.radToDeg(Math.atan2(p.x,p.z))-(this.hover.model.rotation.y*180/Math.PI),elevation:THREE.MathUtils.radToDeg(Math.asin(p.y/p.length()))};}
- stopHover(){++this.hoverToken;this.hoverController?.abort();this.hoverController=null;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;const existed=!!this.hover;if(this.hover){this.hover.effect?.stop();const presentation=this.hover.presentation;if(presentation){if(reduced())presentation.dispose();else void presentation.exit();}this.disposeView(this.hover);this.hover=null;}this.stats.hoverId=null;this.stats.hoverFirstFrameId=null;this.onHoverStop?.();// The hover pixels have already been copied to its own 2D surface and
+ stopHover(){this.hoverLoadKey=null;++this.hoverToken;this.hoverController?.abort();this.hoverController=null;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;const existed=!!this.hover;if(this.hover){this.hover.effect?.stop();const presentation=this.hover.presentation;if(presentation){if(reduced())presentation.dispose();else void presentation.exit();}this.disposeView(this.hover);this.hover=null;}this.stats.hoverId=null;this.stats.hoverFirstFrameId=null;this.onHoverStop?.();// The hover pixels have already been copied to its own 2D surface and
   // cleared from the shared canvas. Keep the selected right image rather than
   // resubmitting its geometry and shadow map on every scroll/unhover.
-  if(existed)this.draw(this.pageBackdrop);}
+  if(existed)this.draw(this.pageBackdrop);if(this.cache&&this.stats)this.trim();}
 
  wireframe(value){this.wire=value;this.detail.model?.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])m.wireframe=value;});this.draw();}
  comparisonZoom(factor){
@@ -609,7 +602,7 @@ export class PreviewRenderer {
    return canvas;
   }finally{if(transparent)this.draw();}
  }
- async poster(asset,{wheel=false}={}){const controller=new AbortController();const entry=await this.resource(asset,controller.signal);const view=this.makeView(false);this.attach(view,asset,entry);if(wheel){this.wheelFrame(view,asset,{rebuild:true});installWheelSoftFill(view,asset,entry,THREE.DirectionalLight,'wheel-poster');}
+ async poster(asset,{wheel=false}={}){const controller=new AbortController();const entry=await this.resource(asset,controller.signal,'auto','raw');const view=this.makeView(false);this.attach(view,asset,entry);if(wheel){this.wheelFrame(view,asset,{rebuild:true});installWheelSoftFill(view,asset,entry,THREE.DirectionalLight,'wheel-poster');}
   const oldSize=this.renderer.getSize(new THREE.Vector2()),oldRatio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(1);const w=wheel?768:512,h=wheel?432:512;this.renderer.setSize(w,h,false);this.renderer.setScissorTest(false);this.renderer.setViewport(0,0,w,h);this.renderer.setClearColor(0,0);this.resizeCamera(view,w,h);view.shadowViewport.value.set(0,0,w,h);this.renderer.clear(true,true,true);updateFootContacts(view);this.renderer.render(view.scene,view.camera);const data=this.renderer.domElement.toDataURL('image/png');this.lastPosterSpec=wheel?view.wheelSpec:null;this.disposeView(view);this.renderer.setPixelRatio(oldRatio);this.renderer.setSize(oldSize.x,oldSize.y,false);this.draw();return data;
  }
  dispose(){

@@ -79,6 +79,15 @@ def calculate(T):
  prove(len(M['assets'])==1000 and len({x['id'] for x in M['assets']})==1000,'Unsupported manifest cardinality')
  byid={a['id']:a for a in M['assets']}
  active={assetpath(a[k]) for a in M['assets'] for k in ('glb','blend','preview')}
+ for a in M['assets']:
+  pins=a.get('sha256',{})
+  flags=('web_glb' in a,'web_glb_bytes' in a,'web_glb_source_sha256' in a,'web_glb' in pins)
+  if any(flags):
+   prove(all(flags),'Incomplete web GLB role in active manifest')
+   path=assetpath(a['web_glb'])
+   prove(path==str(PurePosixPath(a['glb']).parent/'web.glb') and path!=a['glb'],'Unsupported web GLB path')
+   prove(type(a['web_glb_bytes']) is int and 0<a['web_glb_bytes']<=5000000 and a['web_glb_source_sha256']==pins.get('glb') and re.fullmatch(r'[0-9a-f]{64}',pins.get('web_glb','')),'Invalid web GLB role metadata')
+   active.add(path)
  prove(active<=T.keys(),'Missing active paths')
  optional={str(PurePosixPath(a['glb']).parent/f) for a in M['assets'] for f in ('qa.json','metadata.json')} & T.keys()
  registry={'site/public/'+f['path'] for f in R['files']}

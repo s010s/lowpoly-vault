@@ -1,3 +1,5 @@
+import {resolveGlbRoles} from './glb-roles.mjs';
+import {identityFailure,renderIdentity} from './glb-render-identity.mjs';
 import { startHoverReveal } from './hover-reveal.js';
 import { CARD_RENDER_PRESET } from './render-preset.js';
 
@@ -22,16 +24,27 @@ export class SharedModelPreview {
   sync() { this.stats.activeId = this.current?.id || null; this.stats.frame = this.current?.frame ?? null; }
 
   activate(card, asset) {
-    if (!asset?.glb || !card?.isConnected || document.hidden) return false;
-    if (this.current?.card === card && (this.current.loading || this.current.live)) return true;
-    const previous = this.current?.card === card ? this.current : null;
+    if (!asset || !card?.isConnected || document.hidden) return false;
+    let roles,identity,identityKey;
+    try {
+      roles=resolveGlbRoles(asset);
+      if(!roles.raw.path)throw identityFailure('MODEL_IDENTITY_MISSING','Missing original GLB path');
+      if(roles.split||roles.raw.sha256!==undefined)identity=renderIdentity(asset,p=>this.resolvePath(p));
+      identityKey=identity?.key??JSON.stringify([asset.id,this.resolvePath(roles.web.path)]);
+    }catch(error){
+      this.stop();card.dataset.previewState='error';
+      card.querySelector('.card-status').textContent=this.text('Model version could not be verified','模型版本未能核验');
+      return false;
+    }
+    if (this.current?.card === card && this.current.identityKey===identityKey && (this.current.loading || this.current.live)) return true;
+    const previous = this.current?.card === card && this.current.identityKey===identityKey ? this.current : null;
     const view = previous?.snapshotView;
     // Keep the returned exact bitmap until the matching GLB has drawn.
     const retained = previous ? this.canvas : null;
     if (retained) this.canvas = null;
     this.stop();
     this.canvas = retained;
-    const current = this.current = { card, id: asset.id, asset,
+    const current = this.current = { card, id: asset.id, asset,identityKey,
       descriptor: { frame_count: 24, poster_index: 0 },
       frame: previous?.frame || 0, snapshotView: view, loading: true, live: false };
     const generation = this.generation, started = performance.now();
@@ -45,7 +58,8 @@ export class SharedModelPreview {
     this.pending = this.getStage().then(async stage => {
       if (!live()) return false;
       this.stage = stage;
-      return stage.show(card.querySelector('.asset-image'), this.resolvePath(asset.glb), {
+      return stage.show(card.querySelector('.asset-image'), this.resolvePath(roles.web.path), {
+        ...(identity?{asset,resolveURL:p=>this.resolvePath(p)}:{}),
         mode: 'hover', initialView: view, signal: this.controller.signal,
         onStatus: status => {
           if (!live()) return;
@@ -66,8 +80,9 @@ export class SharedModelPreview {
       if (!live() || error?.name === 'AbortError') return false;
       current.loading = current.live = false;
       this.stats.errors++;
-      card.dataset.previewState = 'fallback';
-      card.querySelector('.card-status').textContent = this.text('Static preview · Click for details', '静态预览 · 点击查看详情');
+      const integrityFailure=['MODEL_VERSION_MISMATCH','MODEL_IDENTITY_MISSING','MODEL_INTEGRITY_UNAVAILABLE'].includes(error?.code);
+      card.dataset.previewState = integrityFailure?'error':'fallback';
+      card.querySelector('.card-status').textContent = integrityFailure?this.text('Model version could not be verified','模型版本未能核验'):this.text('Static preview · Click for details', '静态预览 · 点击查看详情');
       return false;
     });
     return true;
@@ -159,7 +174,8 @@ export class SharedModelPreview {
   retainSnapshot(card, asset, source, view, { transfer = false } = {}) {
     this.stop();
     if (!asset?.glb || !source || !card.isConnected) return;
-    this.current = { card, id: asset.id, asset, descriptor: { frame_count: 24, poster_index: 0 },
+    let identityKey;try{const roles=resolveGlbRoles(asset);identityKey=(roles.split||roles.raw.sha256!==undefined)?renderIdentity(asset,p=>this.resolvePath(p)).key:JSON.stringify([asset.id,this.resolvePath(roles.web.path)]);if(roles.split&&source.dataset?.modelIdentity!==identityKey)return;if(source.dataset?.modelIdentity&&source.dataset.modelIdentity!==identityKey)return;}catch{return;}
+    this.current = { card, id: asset.id, asset,identityKey, descriptor: { frame_count: 24, poster_index: 0 },
       frame: ((view?.azimuth_deg ?? CARD_RENDER_PRESET.camera.azimuth_deg) - CARD_RENDER_PRESET.camera.azimuth_deg) / 15,
       snapshotView: view, loading: false, live: false };
     this.canvas = transfer ? source : document.createElement('canvas');

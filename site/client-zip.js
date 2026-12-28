@@ -1,3 +1,4 @@
+import {resolveGlbRoles} from './glb-roles.mjs';
 /** Zero-dependency browser STORE-mode ZIP builder for on-demand model bundles. */
 const encoder = new TextEncoder();
 
@@ -136,6 +137,12 @@ export async function assembleModelZip(asset, { resolveURL, fetchImpl = globalTh
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
   };
   checkAborted();
+  const roles=resolveGlbRoles(asset);
+  if(roles.split){
+    if(asset.downloads?.glb&&asset.downloads.glb!==roles.raw.path)throw new Error('Raw GLB download identity differs');
+    if(!asset.downloads?.credits)throw new Error('Published credits required for paired GLB ZIP');
+    if(!globalThis.crypto?.subtle)throw new Error('This browser cannot verify raw download bytes');
+  }
   const toURL = typeof resolveURL === 'function' ? resolveURL : (p => p);
   const fetchBytes = async (path, label) => {
     checkAborted();
@@ -148,19 +155,27 @@ export async function assembleModelZip(asset, { resolveURL, fetchImpl = globalTh
     checkAborted();
     return new Uint8Array(buffer);
   };
-  const glbName = asset.glb.split('/').at(-1) || `${asset.id}.glb`;
+  const checkPin=async(bytes,sha,expected,label)=>{
+    if(!/^[a-f0-9]{64}$/.test(sha||'')||!Number.isSafeInteger(expected)||expected<=0||bytes.length!==expected)throw new Error('Missing or wrong '+label+' identity');
+    const digest=[...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
+    checkAborted();if(digest!==sha)throw new Error(label+' SHA-256 mismatch');
+  };
+  const glbName = roles.raw.path.split('/').at(-1) || `${asset.id}.glb`;
   const blendName = asset.blend.split('/').at(-1) || `${asset.id}.blend`;
   const creditsPath = asset.downloads?.credits;
   const [glbBytes, blendBytes, creditsBytes] = await Promise.all([
-    fetchBytes(asset.glb, glbName),
+    fetchBytes(roles.raw.path, glbName),
     fetchBytes(asset.blend, blendName),
     creditsPath
       ? fetchBytes(creditsPath, 'CREDITS.txt').catch(error => {
-          if (error?.name === 'AbortError' || signal?.aborted) throw error;
+          if (roles.split || error?.name === 'AbortError' || signal?.aborted) throw error;
           return encoder.encode(fallbackCredits || defaultCreditsText(asset));
         })
       : Promise.resolve(encoder.encode(fallbackCredits || defaultCreditsText(asset))),
   ]);
+  if(roles.split){
+    await Promise.all([checkPin(glbBytes,roles.raw.sha256,roles.raw.bytes,'raw GLB'),checkPin(blendBytes,asset.sha256?.blend,asset.blend_bytes??asset.file_sizes?.blend,'Blender source'),checkPin(creditsBytes,asset.sha256?.credits,asset.credits_bytes,'published credits')]);
+  }
   checkAborted();
   const bytes = buildStoreZip([
     { name: glbName, data: glbBytes },
