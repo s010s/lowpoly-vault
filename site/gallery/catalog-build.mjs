@@ -1,5 +1,6 @@
 import {releaseCatalogPath} from '../release-catalog-path.js';
 import {resolveGlbRoles} from '../glb-roles.mjs';
+import {makeGalleryReleaseIdentity} from './pilot-production-core.js';
 /** Build-time presentation resolution. Provenance remains in the full manifest;
  * the browser receives the exact display fields after these source-bound checks. */
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -42,6 +43,9 @@ export function createGalleryCatalog(manifest,resources, {index=createCatalog(ma
 export async function writeGalleryCatalog(manifest,out,{root=process.cwd()}={}){
  const resources=JSON.parse(await readFile(resolve(root,'site/public/gallery/resources.json')));
  const result=createGalleryCatalog(manifest,resources);
+ // Current core is deliberately old-pair only; future signed registry is a separate build gate.
+ const releaseIdentity=makeGalleryReleaseIdentity(process.env.VITE_RELEASE_CATALOG_TOKEN||'');
+ if(releaseIdentity)result.gallery_release=releaseIdentity;
  // Only opt-in heading bounds authorize this byte gate. Check the actual
  // emitted right poster before advertising the extent; no global media rehash.
  for(const asset of result.assets){

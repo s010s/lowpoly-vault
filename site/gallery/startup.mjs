@@ -6,21 +6,24 @@ import { primaryDimension } from './model-dimensions.js';
 import { formatBytes, formatTrianglesCompact } from '../shared-ui.js';
 import { iconMarkup } from './icons.js';
 import { resolveGalleryPoster } from './wheel-presentations.js';
+import { isPilotId } from './pilot-production-core.js';
 
 const icon = name => `<span class="icon" aria-hidden="true">${iconMarkup(name).replace('<svg ', '<svg width="20" height="20" ')}</span>`;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const local = (value, lang) => typeof value === 'string' ? value : value?.[lang === 'zh-CN' ? 'zh' : 'en'] || value?.en || '';
 
 export async function galleryStartupResources() {
-  const [brand, style, critical, script, shell, resources] = await Promise.all([
+  const [brand, style, critical, script, shell, resources, ownerHead] = await Promise.all([
     readFile(new URL('../brand.css', import.meta.url), 'utf8'),
     readFile(new URL('./style.css', import.meta.url), 'utf8'),
     readFile(new URL('./startup.css', import.meta.url), 'utf8'),
     readFile(new URL('./startup.js', import.meta.url), 'utf8'),
     readFile(new URL('./shell.html', import.meta.url), 'utf8'),
     readFile(new URL('../public/gallery/resources.json', import.meta.url), 'utf8'),
+    readFile(new URL('./startup-owner-head.js', import.meta.url), 'utf8'),
   ]);
   return {
+    ownerHead: `<script id="gallery-pilot-owner-head">${ownerHead.replace(/<\/script/gi, '<\\/script')}</script>`,
     style: `<style id="gallery-startup-style">${brand}\n${style}\n${critical}</style>`,
     script: `<script id="gallery-startup-init">${script.replace(/<\/script/gi, '<\\/script')}</script>`,
     header: shell.match(/<header[\s\S]*?<\/header>/)[0],
@@ -28,9 +31,11 @@ export async function galleryStartupResources() {
   };
 }
 
+export function galleryStartupDefaultOwner(assets,page=0){return (!page&&assets.find(asset=>asset.id==='cooperoceras'))||assets[Math.min(assets.length-1,page*CATALOG_PAGE_SIZE)]||null;}
+
 export function galleryStartupContent(assets, { lang, base, page = 0, review = false }, startup) {
   const zh = lang === 'zh-CN', t = (en, cn) => zh ? cn : en, pages = Math.max(1, Math.ceil(assets.length / CATALOG_PAGE_SIZE));
-  const selected = (!page && assets.find(asset => asset.id === 'cooperoceras')) || assets[Math.min(assets.length - 1, page * CATALOG_PAGE_SIZE)];
+  const selected = galleryStartupDefaultOwner(assets,page);
   const zhDupes = zh ? duplicateZhNames(assets) : null;
   const poster = (asset, wheel = false) => {
     const resource = resolveGalleryPoster(asset, startup.resources);
@@ -64,7 +69,8 @@ export function galleryStartupContent(assets, { lang, base, page = 0, review = f
   const rows = assets.map((asset, index) => {
     const d = dim(asset);
     const meta = galleryCategoryLabel(asset.category, lang);
-    return `<a class="slot" href="${detail(asset)}" aria-label="${escape(local(asset.name, lang))}" data-id="${escape(asset.id)}" data-category="${escape(asset.category || '')}" data-selected="${asset === selected}" style="--startup-index:${index}" data-poster="${escape(poster(asset))}" data-title="${escape(title(asset))}" data-subtitle="${escape(subtitle(asset))}" data-triangles="${escape(Number(asset.triangles || 0).toLocaleString('en-US'))}" data-dimensions="${escape(d.value)}" data-dimensions-label="${escape(d.label)}" data-file-size="${escape(glbSize(asset))}" data-blend-size="${escape(blendSize(asset))}" data-download="${escape(base + asset.glb)}" data-blend="${escape(base + asset.blend)}" data-info="${detail(asset)}"><span class="slot-marker" aria-hidden="true"></span><span class="slot-image"><img data-src="${escape(poster(asset, true))}" alt="" width="384" height="384"><noscript><img src="${escape(poster(asset, true))}" alt="" loading="lazy" width="384" height="384"></noscript></span><span class="slot-copy"><strong>${escape(title(asset))}</strong><small>${escape(meta)}</small></span></a>`;
+    const pilotAttr=isPilotId(asset.id)?` data-pilot-raw="${escape(asset.sha256?.glb)}" data-pilot-revision="${escape(asset.revision)}"`:"";
+    return `<a class="slot" href="${detail(asset)}" aria-label="${escape(local(asset.name, lang))}" data-id="${escape(asset.id)}" data-owner-raw="${escape(asset.sha256?.glb)}"${pilotAttr} data-category="${escape(asset.category || '')}" data-selected="${asset === selected}" style="--startup-index:${index}" data-poster="${escape(poster(asset))}" data-title="${escape(title(asset))}" data-subtitle="${escape(subtitle(asset))}" data-triangles="${escape(Number(asset.triangles || 0).toLocaleString('en-US'))}" data-dimensions="${escape(d.value)}" data-dimensions-label="${escape(d.label)}" data-file-size="${escape(glbSize(asset))}" data-blend-size="${escape(blendSize(asset))}" data-download="${escape(base + asset.glb)}" data-blend="${escape(base + asset.blend)}" data-info="${detail(asset)}"><span class="slot-marker" aria-hidden="true"></span><span class="slot-image"><img data-src="${escape(poster(asset, true))}" alt="" width="384" height="384"><noscript><img src="${escape(poster(asset, true))}" alt="" loading="lazy" width="384" height="384"></noscript></span><span class="slot-copy"><strong>${escape(title(asset))}</strong><small>${escape(meta)}</small></span></a>`;
   }).join('');
 
   // No-JS pagination stays real HTML for crawlers and scriptless browsers without flashing during JS startup.
@@ -72,7 +78,7 @@ export function galleryStartupContent(assets, { lang, base, page = 0, review = f
 
   const selDim = selected ? dim(selected) : null;
   const workspace = selected
-    ? `<section class="workspace"><div class="mobile-detail-actions"><a id="mobile-back" hidden href="${routeHref({ type: 'models', lang, page }, base)}">${t('← All models', '← 全部模型')}</a></div><div class="heading"><div class="title-row"><h1 id="title">${escape(title(selected))}</h1><div class="info-region"><a id="info" href="${detail(selected)}" aria-label="${t('Specimen notes', '标本说明')}">${icon('info')}</a></div></div><p id="subtitle">${escape(subtitle(selected))}</p></div><div class="detail-media"><div id="detail" class="stage"><img id="detail-poster" src="${escape(poster(selected))}" alt="${escape(local(selected.name, lang))}" width="512" height="512" fetchpriority="high"></div></div><div class="workspace-bottom"><div class="tools" aria-label="${t('3D tools available after loading', '加载后可使用 3D 工具')}"><button type="button" disabled>${icon('wireframe')}<span>${t('Wireframe', '线框')}</span></button><button type="button" disabled>${icon('compare')}<span>${t('Scale', '尺寸对比')}</span></button></div><section class="download-card"><div class="metrics"><span class="metric-item"><strong id="triangles">${Number(selected.triangles || 0).toLocaleString('en-US')}</strong><span>${t('tris', '面')}</span></span><span class="metric-sep" aria-hidden="true">·</span><span class="metric-item"><strong id="dimensions">${escape(selDim.value)}</strong><span id="dimensions-label">${escape(selDim.label)}</span></span><span class="metric-sep" aria-hidden="true">·</span><span class="metric-item"><strong id="file-size">${escape(glbSize(selected))}</strong></span></div><div class="download-actions"><a id="download" class="primary" download href="${escape(base + selected.glb)}">${icon('download')}<span>${t('Download GLB', '下载 GLB')}</span></a><a id="blend" class="more-btn startup-blend-link" download href="${escape(base + selected.blend)}" aria-label="${t('Blender source', 'Blender 源文件')}">${icon('source')}</a></div></section></div></section>`
+    ? `<section class="workspace"><div class="mobile-detail-actions"><a id="mobile-back" hidden href="${routeHref({ type: 'models', lang, page }, base)}">${t('← All models', '← 全部模型')}</a></div><div class="heading"><div class="title-row"><h1 id="title">${escape(title(selected))}</h1><div class="info-region"><a id="info" href="${detail(selected)}" aria-label="${t('Specimen notes', '标本说明')}">${icon('info')}</a></div></div><p id="subtitle">${escape(subtitle(selected))}</p></div><div class="detail-media"><div id="detail" class="stage"><img id="detail-poster" data-model-id="${escape(selected.id)}" data-startup-src="${escape(poster(selected))}" alt="${escape(local(selected.name, lang))}" width="512" height="512" fetchpriority="high"><script id="gallery-default-poster-src">(()=>{const image=document.getElementById('detail-poster'),html=document.documentElement;if(!image)return;if(!html.dataset.pilotOwnerRequest){image.src=image.dataset.startupSrc;return;}for(const node of document.querySelectorAll('#static-route-content .heading,#static-route-content .download-card')){node.inert=true;node.setAttribute('aria-hidden','true');}})();</script><noscript><img class="gallery-noscript-detail" src="${escape(poster(selected))}" alt="${escape(local(selected.name, lang))}" width="512" height="512"></noscript><span id="pilot-owner-status" role="status" hidden>${t('Locating the selected model…','正在定位当前模型…')}</span></div></div><div class="workspace-bottom"><div class="tools" aria-label="${t('3D tools available after loading', '加载后可使用 3D 工具')}"><button type="button" disabled>${icon('wireframe')}<span>${t('Wireframe', '线框')}</span></button><button type="button" disabled>${icon('compare')}<span>${t('Scale', '尺寸对比')}</span></button></div><section class="download-card"><div class="metrics"><span class="metric-item"><strong id="triangles">${Number(selected.triangles || 0).toLocaleString('en-US')}</strong><span>${t('tris', '面')}</span></span><span class="metric-sep" aria-hidden="true">·</span><span class="metric-item"><strong id="dimensions">${escape(selDim.value)}</strong><span id="dimensions-label">${escape(selDim.label)}</span></span><span class="metric-sep" aria-hidden="true">·</span><span class="metric-item"><strong id="file-size">${escape(glbSize(selected))}</strong></span></div><div class="download-actions"><a id="download" class="primary" download href="${escape(base + selected.glb)}">${icon('download')}<span>${t('Download GLB', '下载 GLB')}</span></a><a id="blend" class="more-btn startup-blend-link" download href="${escape(base + selected.blend)}" aria-label="${t('Blender source', 'Blender 源文件')}">${icon('source')}</a></div></section></div></section>`
     : '<section class="workspace"></section>';
 
   const countFormatted = assets.length.toLocaleString(zh ? 'zh-CN' : 'en-US');
