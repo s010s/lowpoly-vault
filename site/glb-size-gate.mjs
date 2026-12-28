@@ -3,7 +3,7 @@ import {realpath,stat,readFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
-import {resolveGlbRoles,MAX_WEB_GLB_BYTES} from './glb-roles.mjs';
+import {resolveGlbRoles,MAX_WEB_GLB_BYTES,SPARSE_MORPH_V1_PINS} from './glb-roles.mjs';
 export const MAX_GLB_BYTES = MAX_WEB_GLB_BYTES;
 export async function readPinnedGlbRole(root,role,{cap=null}={}){
  root=await realpath(root);
@@ -24,8 +24,8 @@ export async function verifyDeclaredSplitPair(root,asset){
  const {default:validator}=await import('gltf-validator');
  const report=await validator.validateBytes(new Uint8Array(raw),{externalResourceFunction:()=>Promise.reject(new Error('External GLB resource forbidden'))});
  if(report.issues.numErrors||report.issues.numWarnings||report.issues.messages?.some(issue=>issue.code==='UNSUPPORTED_EXTENSION'))throw new Error('Raw GLB standard validator rejected '+asset.id+': '+report.issues.numErrors+' errors, '+report.issues.numWarnings+' warnings or unsupported extension');
- const {verifyGlbWebPair}=await import('./glb-web-pair.mjs');
- const proof=await verifyGlbWebPair(raw,web);
+ const {verifyExplicitGlbPair}=await import('./glb-profile-dispatch.mjs');
+ const {proof}=await verifyExplicitGlbPair(asset,raw,web);
  if(!proof||proof.ok!==true||proof.rawSha256!==roles.raw.sha256||proof.webSha256!==roles.web.sha256||proof.rawBytes!==roles.raw.bytes||proof.webBytes!==roles.web.bytes)throw new Error('Actual lossless GLB web pair proof not established: '+asset.id);
  return {roles,raw,web,proof,raw_validation:{errors:report.issues.numErrors,warnings:report.issues.numWarnings,infos:report.issues.numInfos}};
 }
@@ -33,7 +33,7 @@ export function glbRolesChanged(old,asset,changed,baselineTracked){
  const next=resolveGlbRoles(asset);
  if(!old)return true;
  const previous=resolveGlbRoles(old);
- if(next.split!==previous.split)return true;
+ if(next.split!==previous.split||next.profile!==previous.profile)return true;
  if(next.raw.path!==previous.raw.path||next.raw.sha256!==previous.raw.sha256||changed.has(next.raw.path)||!baselineTracked.has(next.raw.path))return true;
  return next.split&&(next.raw.bytes!==previous.raw.bytes||next.web.path!==previous.web.path||next.web.sha256!==previous.web.sha256||next.web.bytes!==previous.web.bytes||changed.has(next.web.path)||!baselineTracked.has(next.web.path));
 }
@@ -58,6 +58,13 @@ export async function checkGlbSizes(manifest,{root=process.cwd()}={}) {
    const file=await stat(full);
    if(!file.isFile()||file.size===0) throw new Error('not a nonempty regular file');
    if(file.size>MAX_GLB_BYTES) throw new Error(`${file.size} bytes exceeds ${MAX_GLB_BYTES} bytes by ${file.size-MAX_GLB_BYTES} bytes`);
+   // Metadata is not authority for this one known transport identity. Hash only
+   // a legacy candidate at the exact approved transport length, not the catalog.
+   if(file.size===SPARSE_MORPH_V1_PINS.webBytes){
+    const candidate=await readFile(full);
+    if(candidate.length!==file.size)throw new Error('Legacy GLB byte length changed during raw-role check: '+path);
+    if(createHash('sha256').update(candidate).digest('hex')===SPARSE_MORPH_V1_PINS.webSha256)throw new Error('Approved sparse web carrier is forbidden as actual legacy raw GLB: '+path);
+   }
    models.push({id,path,bytes:file.size});
   }catch(error){failures.push(`${id??'<missing ID>'} (${path??'<missing path>'}): ${error.message}`);}
  }

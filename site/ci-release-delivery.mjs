@@ -130,7 +130,7 @@ export async function checkDelivery({
   assert(!marker.gallery_path||['assets/gallery.json',pinnedGallery].includes(marker.gallery_path), 'Wrong gallery release path');
   if(marker.catalog_path) assert.equal(marker.catalog_path,releaseCatalogPath('catalog',marker.gallery_path===pinnedGallery?expectedSha:''),'Wrong detail catalog release path');
   const gallery = await (await get(marker.gallery_path||'assets/gallery.json')).json();
-  const roleIdentity=a=>{const r=resolveGlbRoles(a);return r.split?[a.id,r.raw.path,r.raw.sha256,r.raw.bytes,r.web.path,r.web.sha256,r.web.bytes]:[a.id,a.glb,a.sha256.glb];};
+  const roleIdentity=a=>{const r=resolveGlbRoles(a);return r.split?[a.id,r.raw.path,r.raw.sha256,r.raw.bytes,r.web.path,r.web.sha256,r.web.bytes,...(r.profile?[r.profile]:[])]:[a.id,a.glb,a.sha256.glb];};
   assert.deepEqual(live.assets.map(roleIdentity),source.assets.map(roleIdentity),'Live catalog differs from pinned commit');
   assert.deepEqual(gallery.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),source.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),'Gallery web roles differ from pinned commit');
   assert.equal(marker.models, source.assets.length);
@@ -174,6 +174,7 @@ export async function checkDelivery({
         row.glb = await binary(asset.glb, asset.sha256.glb, roles.split?roles.raw.bytes:asset.file_sizes.glb);
         const shown = display.get(asset.id);
         if(roles.split){
+          if(roles.profile)row.web_glb_profile=roles.profile;
           row.web_glb=await binary(roles.web.path,roles.web.sha256,roles.web.bytes);
           assert.deepEqual(roleIdentity(shown),roleIdentity(asset),'Gallery paired roles differ');
           const deliveredRoleAsset=liveAssets.get(asset.id);

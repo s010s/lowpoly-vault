@@ -13,7 +13,7 @@ export function renderIdentity(asset, resolveURL, role='web'){
  if(!resolved)throw identityFailure('MODEL_IDENTITY_MISSING','Missing URL for the selected GLB role');
  const sourceURL=new URL(resolved,globalThis.document?.baseURI??globalThis.location?.href??'http://localhost/').href;
  return {split:roles.split,sourceURL,expectedSha:selected.sha256,semanticSha:roles.raw.sha256,expectedBytes:roles.split?selected.bytes:null,
-   key:JSON.stringify([asset.id,selected.path,sourceURL,selected.sha256,roles.raw.sha256,roles.split?selected.bytes:null,roles.split?role:'legacy'])};
+   key:JSON.stringify([asset.id,selected.path,sourceURL,selected.sha256,roles.raw.sha256,roles.split?selected.bytes:null,roles.split?role:'legacy',...(roles.profile?[roles.profile]:[])])};
 }
 export async function verifyRenderBytes(bytes,identity,signal){
  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');

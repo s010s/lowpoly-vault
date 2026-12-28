@@ -10,6 +10,7 @@ import {checkGlbSizes} from './glb-size-gate.mjs';
 import {checkReleaseGlbSizes} from './glb-release-size-gate.mjs';
 import {checkGlbMaterialAsset,checkReleaseGlbMaterials,checkGitChangedGlbs} from './glb-material-gate.mjs';
 import {assembleModelZip} from './client-zip.js';
+import {SPARSE_MORPH_V1_PROFILE,SPARSE_MORPH_V1_PINS} from './glb-roles.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 async function create(transform){
  const root=await mkdtemp(join(tmpdir(),'lpv-split-fixture-'));
@@ -129,4 +130,47 @@ test('asset packaging and both catalog projections keep the raw download while e
   const catalog=createCatalog(manifest);
   const first=catalog.index.initial[0];assert.equal(first.glb,a.glb);assert.equal(first.web_glb,a.web_glb);assert.equal(first.web_glb_source_sha256,a.sha256.glb);assert.equal(first.sha256.web_glb,a.sha256.web_glb);
  }finally{await f.clean();}
+});
+
+
+test('new explicit profile survives both catalog projections, path allowlist and official identity validation',async()=>{
+ const {assetFileAllowlist}=await import('./asset-delivery.mjs');
+ const {createGalleryCatalog}=await import('./gallery/catalog-build.mjs');
+ const {createCatalog}=await import('./catalog-build.mjs');
+ const {validateGalleryModels}=await import('./gallery/catalog-source.js');
+ const {checkDelivery}=await import('./ci-release-delivery.mjs');
+ const p=SPARSE_MORPH_V1_PINS,dir='assets/additions/sacabambaspis/test-profile/';
+ const a={id:p.id,name:{en:'Sacabambaspis',zh:'萨卡班坝鱼'},category:'animal',collection:'prehistoric',worlds:['prehistoric'],packs:[],
+  glb:dir+'model.glb',blend:dir+'source.blend',preview:dir+'preview.webp',glb_bytes:p.rawBytes,blend_bytes:1,file_sizes:{glb:p.rawBytes,blend:1},
+  web_glb:dir+'web.glb',web_glb_bytes:p.webBytes,web_glb_source_sha256:p.rawSha256,web_glb_profile:SPARSE_MORPH_V1_PROFILE,
+  sha256:{glb:p.rawSha256,web_glb:p.webSha256,blend:'c'.repeat(64),credits:'d'.repeat(64)},credits_bytes:1,
+  downloads:{glb:dir+'model.glb',blend:dir+'source.blend',credits:'assets/downloads/sacabambaspis-CREDITS.txt'}};
+ const source={assets:[a]};
+ assert.deepEqual(new Set(assetFileAllowlist(source)),new Set([a.glb,a.blend,a.preview,a.web_glb]));
+ const gallery=createGalleryCatalog(source,{posters:{},files:[]}),shown=gallery.assets[0];
+ const catalog=createCatalog(source),item=catalog.index.initial[0];
+ for(const x of [shown,item]){
+  assert.equal(x.web_glb_profile,SPARSE_MORPH_V1_PROFILE);assert.equal(x.glb,a.glb);assert.equal(x.web_glb,a.web_glb);assert.equal(x.downloads.glb,a.glb);
+ }
+ const missing={...shown};delete missing.web_glb_profile;
+ assert.throws(()=>validateGalleryModels({...gallery,assets:[missing]}),/requires explicit profile/);
+ assert.throws(()=>assetFileAllowlist({assets:[{...a,web_glb_profile:'unknown'}]}),/unknown or invalid explicit profile/);
+ // Observe source-to-gallery official rejection before a binary download if the new role marker is lost.
+ const base='https://example.test/vault/',commit='1'.repeat(40),requests=[];
+ const files=new Map([['release-build.json',JSON.stringify({source_commit:commit,models:1})],
+  ['assets/manifest.json',JSON.stringify(source)],['assets/gallery.json',JSON.stringify({...gallery,assets:[missing]})]]);
+ const fetcher=async url=>{const path=new URL(url).pathname.slice('/vault/'.length);requests.push(path);const v=files.get(path);return new Response(v??'missing',{status:v===undefined?404:200});};
+ await assert.rejects(()=>checkDelivery({baseURL:base,expectedSha:commit,source,baseline:{assets:[]},resources:{},fetcher,maxRetries:0}),/requires explicit profile/);
+ assert(!requests.includes(a.glb));assert(!requests.includes(a.web_glb));
+});
+
+
+test('known sparse carrier cannot be a legacy raw download or bypass profile by changing stable ID',async()=>{
+ const p=SPARSE_MORPH_V1_PINS;
+ for(const id of [p.id,'other']){
+  const a={id,glb:'assets/'+id+'/model.glb',blend:'assets/'+id+'/source.blend',glb_bytes:p.webBytes,file_sizes:{glb:p.webBytes},sha256:{glb:p.webSha256}};
+  await assert.rejects(()=>checkGlbSizes({assets:[a]}),/approved sparse web carrier is forbidden in the raw GLB role/);
+  await assert.rejects(()=>checkGlbMaterialAsset(a),/approved sparse web carrier is forbidden in the raw GLB role/);
+  await assert.rejects(()=>assembleModelZip(a,{fetchImpl:()=>{throw Error('no fetch before rejection')}}),/approved sparse web carrier is forbidden in the raw GLB role/);
+ }
 });

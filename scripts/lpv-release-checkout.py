@@ -72,6 +72,18 @@ def minimal_patterns(allpaths,keep):
     result.add('/'+key+'/');break
   else:result.add('/'+p)
  return sorted(result)
+def prove_web_profile(a,pins,flags):
+ profiled='web_glb_profile' in a
+ approved_web_sha='c2e67fe13422115fd8c74f6ad6c3f53dd48d26f09250f612792f3101f9c86833'
+ raw_sha=pins.get('glb')
+ prove(not isinstance(raw_sha,str) or raw_sha.strip().lower()!=approved_web_sha,'Approved sparse web carrier is forbidden in the raw GLB role')
+ prove(not profiled or all(flags),'Explicit profile requires paired GLB role metadata')
+ if profiled:
+  raw_sizes=a.get('file_sizes') or {}
+  raw_bytes=a.get('glb_bytes',raw_sizes.get('glb'))
+  prove(not ('glb_bytes' in a and 'glb' in raw_sizes) or a['glb_bytes']==raw_sizes['glb'],'Conflicting explicit profile raw role bytes')
+  prove(a['web_glb_profile']=='lpv-morph-normal-dense-sparse-v1-0843' and a['id']=='sacabambaspis' and type(raw_bytes) is int and raw_bytes==17880904 and pins.get('glb')=='78eb22245426be90819dfe269aba891ecaf72a84201be18e20d02452cad0daa0' and a['web_glb_bytes']==4999592 and pins.get('web_glb')==approved_web_sha,'Explicit web profile outside approved exact asset/role identity')
+ else:prove(pins.get('web_glb')!=approved_web_sha,'Approved sparse carrier requires explicit profile')
 def calculate(T):
  # Conservative data-only path closure: never omit site/public histories, current source, optional sidecars or legacy/edition compatibility sources.
  prove(all(v[0] in ('100644','100755') and v[1]=='blob' for v in T.values()),'Non-regular tracked file mode: full fallback')
@@ -82,6 +94,7 @@ def calculate(T):
  for a in M['assets']:
   pins=a.get('sha256',{})
   flags=('web_glb' in a,'web_glb_bytes' in a,'web_glb_source_sha256' in a,'web_glb' in pins)
+  prove_web_profile(a,pins,flags)
   if any(flags):
    prove(all(flags),'Incomplete web GLB role in active manifest')
    path=assetpath(a['web_glb'])

@@ -53,7 +53,7 @@ export function createCatalog(manifest, { name = 'catalog', approvedOnly = false
     preview: asset.card_preview || asset.preview,
     ...(asset.card_preview?{card_preview:asset.card_preview}:{}),
     glb: asset.glb,
-    ...(resolveGlbRoles(asset).split?{glb_bytes:resolveGlbRoles(asset).raw.bytes,web_glb:asset.web_glb,web_glb_bytes:asset.web_glb_bytes,web_glb_source_sha256:asset.web_glb_source_sha256,sha256:{glb:asset.sha256.glb,web_glb:asset.sha256.web_glb}}:{}),
+    ...(resolveGlbRoles(asset).split?{glb_bytes:resolveGlbRoles(asset).raw.bytes,web_glb:asset.web_glb,web_glb_bytes:asset.web_glb_bytes,web_glb_source_sha256:asset.web_glb_source_sha256,...(resolveGlbRoles(asset).profile?{web_glb_profile:resolveGlbRoles(asset).profile}:{}),sha256:{glb:asset.sha256.glb,web_glb:asset.sha256.web_glb}}:{}),
     triangles: Number.isFinite(asset.triangles) ? asset.triangles : null,
     detail: `${prefix}/details/${asset.id}.json`
   }));

@@ -8,7 +8,7 @@ import {readdir,readFile,realpath,stat} from 'node:fs/promises';
 import {basename,dirname,extname,join,relative,resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {MAX_GLB_BYTES,glbRolesChanged,verifyDeclaredSplitPair} from './glb-size-gate.mjs';
-import {resolveGlbRoles} from './glb-roles.mjs';
+import {resolveGlbRoles,SPARSE_MORPH_V1_PROFILE} from './glb-roles.mjs';
 
 export {MAX_GLB_BYTES};
 export const MAX_NONMETAL_METALLIC_FACTOR=0.1;
@@ -61,12 +61,19 @@ export async function inferAssetId(filePath,{root=null}={}){
  return null;
 }
 
-export function inspectGlbBuffer(bytes,{
+/** Ordinary material inspection never treats the reserved raw-reconstruction
+ * transport metadata as an ordinary raw source. Only the exact verified
+ * split-pair call below can select the separate web inspection path.
+ */
+export function inspectGlbBuffer(bytes,options={}){
+ return inspectGlbBufferByRole(bytes,options,false);
+}
+function inspectGlbBufferByRole(bytes,{
  id=null,
  maxMetallic=MAX_NONMETAL_METALLIC_FACTOR,
  maxBytes=MAX_GLB_BYTES,
  whitelist=TRUE_METAL_WHITELIST,
-}={}){
+}={},verifiedSparseWeb=false){
  const buf=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes);
  const allowed=whitelist instanceof Set?whitelist:new Set(whitelist);
  const exempt=Boolean(id&&allowed.has(id));
@@ -90,6 +97,9 @@ export function inspectGlbBuffer(bytes,{
  }catch(error){
   violations.push({code:'invalid_glb',message:error.message});
   return {ok:false,id,bytes:buf.length,exempt,materials,violations};
+ }
+ if(!verifiedSparseWeb&&Object.hasOwn(doc.extras??{},'LPV_RAW_RECONSTRUCTION_RFC')){
+  violations.push({code:'reserved_sparse_transport_raw_role',message:'Reserved sparse web reconstruction metadata is forbidden in ordinary raw GLB'});
  }
  if(doc.asset?.version!=='2.0'){
   violations.push({code:'invalid_gltf_version',message:`glTF asset.version is ${JSON.stringify(doc.asset?.version)} (expected "2.0")`});
@@ -280,7 +290,8 @@ export async function checkGlbMaterialAsset(asset,{root=process.cwd(),maxMetalli
  try{
   const pair=await verifyDeclaredSplitPair(root,asset);
   const raw=inspectGlbBuffer(pair.raw,{id:asset.id,maxMetallic,maxBytes:null,whitelist});
-  const web=inspectGlbBuffer(pair.web,{id:asset.id,maxMetallic,maxBytes:Math.min(MAX_GLB_BYTES,maxBytes>0?maxBytes:MAX_GLB_BYTES),whitelist});
+  const web=inspectGlbBufferByRole(pair.web,{id:asset.id,maxMetallic,maxBytes:Math.min(MAX_GLB_BYTES,maxBytes>0?maxBytes:MAX_GLB_BYTES),whitelist},
+   roles.profile===SPARSE_MORPH_V1_PROFILE&&pair.proof.profile===roles.profile&&pair.proof.fullOriginalGLBBitwiseExact===true);
   return {...raw,path:roles.raw.path,ok:raw.ok&&web.ok,bytes:pair.raw.length,raw_bytes:pair.raw.length,web_bytes:pair.web.length,web_path:roles.web.path,pair_verified:true,violations:[...raw.violations.map(v=>({...v,role:'raw'})),...web.violations.map(v=>({...v,role:'web'}))]};
  }catch(error){return {ok:false,id:asset.id,path:asset.glb,bytes:0,exempt:false,materials:[],violations:[{code:'invalid_web_glb_pair',message:error.message}]};}
 }
