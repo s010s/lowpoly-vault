@@ -1,3 +1,4 @@
+import {tagDetailFailure} from './detail-failure-diagnostic.js';
 import {installWheelSoftFill} from './wheel-soft-fill.mjs';
 const DISPLAY_ORIENTATION_YAW={ };
 const DISPLAY_ORIENTATION_CANDIDATES={ };
@@ -28,7 +29,8 @@ export class PreviewRenderer {
  constructor(detail,onChange,{inPlace=false,pageBackdrop=false}={}){
   this.host=detail;this.inPlace=!!inPlace;this.pageBackdrop=pageBackdrop&&!inPlace;this.dirty=false;this.selectInputGen=0;this.shortLandscapeFit=matchMedia('(760px < width <= 1000px) and (320px <= height <= 460px)');this.onChange=onChange;this.cache=new Map();this.retiredEntries=new Set();this.pending=new Map();this.token=0;this.hoverToken=0;this.raf=0;this.wire=false;this.comparison=false;
   this.stats={rendererCount:1,requests:0,aborted:0,stale:0,cacheEntries:0,estimatedCacheBytes:0,cacheByteLimit:48*1024*1024,frames:0,hoverId:null,detailId:null};
-  this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
+  try{this.renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});}
+  catch(error){throw tagDetailFailure(error,'webgl-construction-threw');}
   this.renderer.domElement.className=this.inPlace?'preview-renderer preview-renderer-inplace':'preview-renderer';this.renderer.domElement.setAttribute('aria-hidden','true');(this.inPlace?detail:document.body).append(this.renderer.domElement);
   this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.1;
   this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.autoClear=false;
@@ -46,7 +48,7 @@ export class PreviewRenderer {
   this.intersection=new IntersectionObserver(([entry])=>{this.visible=entry.isIntersecting;if(!this.visible)this.stopHover();this.draw();});this.intersection.observe(detail);
   this.visibility=()=>{if(document.hidden)this.stopHover();else this.draw();};document.addEventListener('visibilitychange',this.visibility);
   this.motion=matchMedia('(prefers-reduced-motion: reduce)');this.onMotionChange=()=>{this.stopHover();if(reduced()){this.viewMotion.finish();this.finishReference();}this.draw();};this.motion.addEventListener('change',this.onMotionChange);
-  this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;this.suspend();this.onError?.(new Error('WebGL context lost'),{assetId:this.detail.asset?.id,token:this.token});});
+  this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;this.suspend();this.onError?.(tagDetailFailure(new Error('WebGL context lost'),'context-lost'),{assetId:this.detail.asset?.id,token:this.token});});
   this.renderer.domElement.addEventListener('webglcontextrestored',()=>{this.lost=false;this.draw();this.onRestore?.();});
   window.__previewGPU=this.stats;
  }
@@ -303,8 +305,9 @@ export class PreviewRenderer {
  async select(asset,{presentationReady=Promise.resolve(true),beforeFirstFrame,afterFirstRender}={}){
   this.cancelDetailFrame();this.cancelCamera(true);const token=++this.token;this.detailLoadKey=null;this.controller?.abort();this.stopHover();this.comparison=false;this.removeReference();this.resetControlSession();
   const controller=new AbortController();this.controller=controller;this.detach(this.detail);this.detail.contact.visible=false;this.detail.asset=asset;this.stats.detailId=asset.id;this.stats.detailFirstFrameId=null;this.stats.detailFirstFrameToken=null;this.stats.detailStatus='loading';this.clearDetailPixels();this.draw();
+  let failurePhase='select-rejected';
   try{
-   if(this.lost)throw new Error('WebGL context is unavailable');
+   if(this.lost)throw tagDetailFailure(new Error('WebGL context is unavailable'),'context-unavailable');
    this.detailLoadKey=renderIdentity(asset,assetURL).key;
    const entry=await this.resource(asset,controller.signal,'high');if(token!==this.token||controller.signal.aborted){this.stats.stale++;return false;}
    // Poster decode can outlive a lost context or an obsolete selection. Abort
@@ -315,15 +318,18 @@ export class PreviewRenderer {
     controller.signal.addEventListener('abort',done,{once:true});Promise.resolve(presentationReady).then(done,done);if(controller.signal.aborted)done();
    });
    if(token!==this.token||controller.signal.aborted){this.stats.stale++;return false;}
-   if(this.lost)throw new Error('WebGL context is unavailable');
+   if(this.lost)throw tagDetailFailure(new Error('WebGL context is unavailable'),'context-unavailable');
    // Every selection is a new inspection session, including cached assets,
    // retries and a hover-to-detail click. Never inherit pose, zoom or framing.
    const painted=new Promise(resolve=>{this.firstDetailFrame={token,id:asset.id,resolve,frame:0,onRendered:afterFirstRender};});
-   this.attach(this.detail,asset,entry);beforeFirstFrame?.();this.applyState(this.singleState());this.updateControls();this.wireframe(this.wire);this.selectInputGen=this.cameraInputGeneration||0;this.markDirty(false);this.stats.detailStatus='rendering';this.draw();this.trim();
+   failurePhase='attach-threw';this.attach(this.detail,asset,entry);failurePhase='handoff-threw';beforeFirstFrame?.();
+   failurePhase='initial-view-threw';this.applyState(this.singleState());this.updateControls();this.wireframe(this.wire);this.selectInputGen=this.cameraInputGeneration||0;this.markDirty(false);this.stats.detailStatus='rendering';
+   failurePhase='first-draw-threw';this.draw();failurePhase='select-rejected';this.trim();
    const ready=await painted;if(!ready||token!==this.token||controller.signal.aborted||this.lost)return false;
    this.controls.enabled=true;this.stats.detailStatus='ready';return true;
   }catch(e){
    if(e.name==='AbortError'||token!==this.token){this.stats.aborted++;return false;}
+   tagDetailFailure(e,failurePhase);
    this.cancelDetailFrame();this.detach(this.detail);this.detail.contact.visible=false;this.clearDetailPixels();this.draw();this.stats.detailStatus='error';this.onError?.(e,{assetId:asset.id,token});throw e;
   }finally{if(token===this.token){this.detailLoadKey=null;this.trim();}}
  }

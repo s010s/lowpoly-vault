@@ -1,4 +1,4 @@
-/** Actual two-pilot same 455 source closure and separately signed warm hand proof. First compositor, human and public WebGL HOLD. */
+/** Actual two-pilot new 457 diagnostic closure and same-token warm hand. Healthy DOM only; actual failure, first compositor, human/public HOLD. */
 export default {
   "version": 1,
   "profile": "agx-detail-pilot-v1",
@@ -987,8 +987,8 @@ export default {
       },
       {
         "path": "site/gallery/desktop-idle-renderer.js",
-        "bytes": 14392,
-        "sha256": "92cd38e11edfd6a6b1fa9f96c2ac2d204b0fc4d19c67e1d1a04fbf8faf4fc7b8"
+        "bytes": 14745,
+        "sha256": "b9bdea97ebccaa645df1b7b05f94188cbcb1d3e2df7da05dd747d4e9d29a6aa9"
       },
       {
         "path": "site/gallery/detail-continuity.js",
@@ -1072,8 +1072,8 @@ export default {
       },
       {
         "path": "site/gallery/main.js",
-        "bytes": 103117,
-        "sha256": "c8778b679a71ad7ee7684ae6362778d9650696bb48b09b915f8f439a62c36bc6"
+        "bytes": 104187,
+        "sha256": "fee5f606710443eea315eebda5cac199ca4b25b5d03ccf295f1a0f7566433ea0"
       },
       {
         "path": "site/gallery/mobile-activation-intent.js",
@@ -1122,8 +1122,8 @@ export default {
       },
       {
         "path": "site/gallery/renderer.js",
-        "bytes": 59781,
-        "sha256": "4546a584e4b7c3b066b62cb01877b24ee16f9f4b81323c6a03ac3ff11672b1cf"
+        "bytes": 60275,
+        "sha256": "98f15dc6508c6eaf8d5c1a7aeba4cae909fa7578f97e0acb41af743624c6e73e"
       },
       {
         "path": "site/gallery/scale-reference.js",
@@ -2279,27 +2279,42 @@ export default {
         "path": "vite.config.js",
         "bytes": 4039,
         "sha256": "09297ece9549bad8abbd803897765259656eb57a24cefaf1ccc1feb2786b4b6b"
+      },
+      {
+        "path": "site/gallery/detail-failure-diagnostic.js",
+        "bytes": 2118,
+        "sha256": "b5e5a359e6321823b8fdbbb657650089d02a8b573c6a3a28dde3cca4aac508b6"
+      },
+      {
+        "path": "site/gallery/tests/detail-failure-diagnostic-test.mjs",
+        "bytes": 14053,
+        "sha256": "7dff2a9fe9c68868852f2d97d54a52d324e3a7c44e5b02adadcf94125ffc1b43"
       }
     ],
-    "key": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0"
+    "key": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561"
   },
-  "source_closure_key": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
+  "source_closure_key": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
   "actualCaptureRebind": {
-    "kind": "exact-same-new-455-source-real-two-canonical-plus-complementary-warm-hand-receipts",
-    "actualCaptureFullClosureKey": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-    "releaseSourceClosureKey": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-    "productionExecutionClosureKey": "1eaba19b83b7f67fa30e14b368c553edd28a23f1917ddfaa68f842806a871f92",
+    "kind": "exact-same-new-457-source-actual-two-canonical-warm-hand-healthy-diagnostic-only",
+    "actualCaptureFullClosureKey": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+    "releaseSourceClosureKey": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+    "productionExecutionClosureKey": "cac72a2f55364f6530be1c0e96fb60533f08aaf29b04385da70bbccf3955f7b1",
     "excludedTestOnly": [
       "site/ci-simple-build-test.mjs"
     ],
     "exactSourceLeafDiff": [],
-    "actualSourceInputs": 455,
-    "executionInputs": 454,
-    "actualOriginalT0PartialReceiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353",
-    "actualRemainingHandReceiptSha": "adfdaa7a3605ed52ee448074e3a3462c4c11fe22f9176a2df18789c45ab54d4b",
-    "independentCompositeReceiptSha": "f666cc113c01f272a67a9689af3976412d1855a175e5e808917d6b3337a2ff4e",
-    "originalCombinedStatus": "HOLD_CURRENT_WARM_PAIR_NO_RELEASE",
-    "actualPendingBuiltRegistrySha": "e2cd57edeb800d3a90f74b2b8818d46b75836e004b248c0502582e6ae82de47d"
+    "actualSourceInputs": 457,
+    "executionInputs": 456,
+    "actualCurrentBrowserReceiptSha": "119b63f328de2c5ef046ffd2fe7e48855d447e9ab658d7cea86380207a26b293",
+    "independentCompositeReceiptSha": "11aa1a96f830cd2f7a357d98cbbae8f48a275876c03aac388d9625cdef5a8a84",
+    "actualPendingBuiltRegistrySha": "3ab475c198af3208892a0f2ea1ff4cfac6fc3f5774679f7873914c75098ba3a0",
+    "actualDiagnosticScope": "OBSERVED_HEALTHY_ATTRIBUTE_NULL_ONLY",
+    "controlledDiagnosticTestReceiptSha": "df142910c4cdf0fc899908b23a3e05d608ee11a8665c8f01e57e24b30e451a74",
+    "controlledDiagnosticIndexSha": "2999ea052f871aa249955ab4f2368e335cf07626c0fca43c1c9b4a5ecbf4afbc",
+    "realFallbackCause": "HOLD",
+    "originalOptionalDiagnostic25of26HReceiptSha": "f2ddd81fc57b1460333172a22f6d3b13f8be748a187bfd8ac4120352450037c7",
+    "originalOptionalDiagnostic25of26RawLogSha": "7d80f2d369c7ca75b69cf44e08eb1454b56859b9505c7370a17a6ecbbf38a81f",
+    "priorOriginalCombinedHReceiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353"
   },
   "entries": {
     "messelornis": {
@@ -2558,11 +2573,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-        "actualCaptureFullClosureKey": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-        "actualProductionExecutionClosureKey": "1eaba19b83b7f67fa30e14b368c553edd28a23f1917ddfaa68f842806a871f92",
+        "source_closure_key": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+        "actualCaptureFullClosureKey": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+        "actualProductionExecutionClosureKey": "cac72a2f55364f6530be1c0e96fb60533f08aaf29b04385da70bbccf3955f7b1",
         "actualCurrentClosure": true,
-        "closureRebindKind": "exact-same-new-455-source-real-two-canonical-plus-complementary-warm-hand-receipts",
+        "closureRebindKind": "exact-same-new-457-source-actual-two-canonical-warm-hand-healthy-diagnostic-only",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2571,24 +2586,26 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353",
-        "receiptScope": "actual this-closure model t0 and normal live only; original combined run remains HOLD",
-        "independentVisualReceiptSha": "f666cc113c01f272a67a9689af3976412d1855a175e5e808917d6b3337a2ff4e",
+        "receiptSha": "119b63f328de2c5ef046ffd2fe7e48855d447e9ab658d7cea86380207a26b293",
+        "receiptScope": "actual current t0, normal live, healthy diagnostic; #517 warm hand only; no induced actual failure",
+        "independentVisualReceiptSha": "11aa1a96f830cd2f7a357d98cbbae8f48a275876c03aac388d9625cdef5a8a84",
         "actualCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
         "actualCanonicalBytes": 735948,
-        "actualOriginalPartialIndependentReceiptSha": "4064c6783d8239b938d3ec5379ae80aa969972de5d7249bc8a3d9c021ba2bf20",
-        "actualRemainingWarmHandReceiptSha": "adfdaa7a3605ed52ee448074e3a3462c4c11fe22f9176a2df18789c45ab54d4b",
-        "priorActualCaptureReceiptSha": "74bf8e0bf85afc06cfa7a42c8783c9e5b30b6f4060dd2f4c765c7a1f55fa57be",
-        "priorActualArtReceiptSha": "6697e3851e894665c14af57b7c7652effe2737184eecf6f4485ebf20179bffc4",
+        "actualControlledDiagnosticTestsSha": "df142910c4cdf0fc899908b23a3e05d608ee11a8665c8f01e57e24b30e451a74",
+        "actualControlledDiagnosticIndexSha": "2999ea052f871aa249955ab4f2368e335cf07626c0fca43c1c9b4a5ecbf4afbc",
+        "priorActualCaptureReceiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353",
+        "priorActualWarmHandReceiptSha": "adfdaa7a3605ed52ee448074e3a3462c4c11fe22f9176a2df18789c45ab54d4b",
+        "priorActualArtReceiptSha": "f666cc113c01f272a67a9689af3976412d1855a175e5e808917d6b3337a2ff4e",
         "previousCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
+        "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
+        "actualFallbackCause": "HOLD",
         "firstCompositor": "HOLD",
         "handWarmth": "SCOPED_ACTUAL_WARM_HAND_ON_OFF_PASS",
-        "handWarmthCombined": "SCOPED_COMPOSITE_PASS",
         "humanComparison": "HOLD",
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "468c92b7eeb703cc68cf7e0064396a174ac4cfb7899abc48f4ff98c6361eaf42"
+      "key": "4fdf6ac0f691b58bd82da92ac02e1281de3732bfa0ced6770c4bda330f0c938e"
     },
     "crevasse-splay": {
       "id": "crevasse-splay",
@@ -2846,11 +2863,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-        "actualCaptureFullClosureKey": "279df11652c9452f8d76717113b04531e0106762cbd8cfad14b2ffaef3168ac0",
-        "actualProductionExecutionClosureKey": "1eaba19b83b7f67fa30e14b368c553edd28a23f1917ddfaa68f842806a871f92",
+        "source_closure_key": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+        "actualCaptureFullClosureKey": "784bfb087b9a6b9b923109f66f62b5d96d5bc569e55a6769dd6e9289f3a4c561",
+        "actualProductionExecutionClosureKey": "cac72a2f55364f6530be1c0e96fb60533f08aaf29b04385da70bbccf3955f7b1",
         "actualCurrentClosure": true,
-        "closureRebindKind": "exact-same-new-455-source-real-two-canonical-plus-complementary-warm-hand-receipts",
+        "closureRebindKind": "exact-same-new-457-source-actual-two-canonical-warm-hand-healthy-diagnostic-only",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2859,25 +2876,27 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353",
-        "receiptScope": "actual this-closure model t0 and normal live only; original combined run remains HOLD",
-        "independentVisualReceiptSha": "f666cc113c01f272a67a9689af3976412d1855a175e5e808917d6b3337a2ff4e",
+        "receiptSha": "119b63f328de2c5ef046ffd2fe7e48855d447e9ab658d7cea86380207a26b293",
+        "receiptScope": "actual current t0, normal live, healthy diagnostic; #517 warm hand only; no induced actual failure",
+        "independentVisualReceiptSha": "11aa1a96f830cd2f7a357d98cbbae8f48a275876c03aac388d9625cdef5a8a84",
         "actualCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
         "actualCanonicalBytes": 845466,
-        "actualOriginalPartialIndependentReceiptSha": "4064c6783d8239b938d3ec5379ae80aa969972de5d7249bc8a3d9c021ba2bf20",
-        "actualRemainingWarmHandReceiptSha": "adfdaa7a3605ed52ee448074e3a3462c4c11fe22f9176a2df18789c45ab54d4b",
-        "priorActualCaptureReceiptSha": "74bf8e0bf85afc06cfa7a42c8783c9e5b30b6f4060dd2f4c765c7a1f55fa57be",
-        "priorActualArtReceiptSha": "6697e3851e894665c14af57b7c7652effe2737184eecf6f4485ebf20179bffc4",
+        "actualControlledDiagnosticTestsSha": "df142910c4cdf0fc899908b23a3e05d608ee11a8665c8f01e57e24b30e451a74",
+        "actualControlledDiagnosticIndexSha": "2999ea052f871aa249955ab4f2368e335cf07626c0fca43c1c9b4a5ecbf4afbc",
+        "priorActualCaptureReceiptSha": "ad055cf6d7726409f1242b8d956714297040c4de567431e058a0b1f1d10bf353",
+        "priorActualWarmHandReceiptSha": "adfdaa7a3605ed52ee448074e3a3462c4c11fe22f9176a2df18789c45ab54d4b",
+        "priorActualArtReceiptSha": "f666cc113c01f272a67a9689af3976412d1855a175e5e808917d6b3337a2ff4e",
         "previousCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
+        "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
+        "actualFallbackCause": "HOLD",
         "firstCompositor": "HOLD",
         "handWarmth": "NOT_TESTED_FOR_THIS_MODEL",
-        "handWarmthCombined": "NOT_TESTED_FOR_THIS_MODEL",
         "humanComparison": "HOLD",
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "346daa11c312f898a484f60e0ac2157d578847e5cf57c65e5ccf5f606fdb3e08"
+      "key": "7a8e7882965dd49b84bc22171853e8096a470eaa19ada0adec763232f73ed862"
     }
   },
-  "registry_sha256": "880ca7e8d5692ca70d69a4f8685b57ace4f4e158d3ab9f29bf88bdd619b1dc2b"
+  "registry_sha256": "25541127f0f136bc74696b4d4af9f87e8a5e46a01b06315462c15ff512c1ed98"
 };
