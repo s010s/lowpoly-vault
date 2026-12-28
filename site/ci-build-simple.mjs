@@ -13,6 +13,7 @@ import {clearDeliveredAssets,deliverManifestAssets} from './asset-delivery.mjs';
 import {writeCatalog} from './catalog-build.mjs';
 import {releaseCatalogPath} from './release-catalog-path.js';
 import {writeGalleryCatalog} from './gallery/catalog-build.mjs';
+import {validateProductionAgxBuild} from './gallery/production-agx-build.mjs';
 import {writeStaticRoutes} from './static-routes.mjs';
 import {deliverMuseumEditions} from './deliver-museum-editions.mjs';
 export async function copyPublicMember(root,out,path){
@@ -69,6 +70,8 @@ export async function buildSimple(){
  const idleCount=await verifyIdleRelease(source,resources);
  if(idleCount)console.log(`Idle release: ${idleCount} source, clip and poster sets verified.`);
  if(/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA||'')) process.env.VITE_RELEASE_CATALOG_TOKEN=process.env.GITHUB_SHA;
+ if(process.env.VITE_PILOT_LOCAL_TEST==='true'||process.env.VITE_PILOT_CAPTURE_T0==='true'||process.env.VITE_PILOT_CAPTURE_KEY)throw Error('Private AgX capture mode cannot enter release build');
+ await validateProductionAgxBuild(process.cwd(),process.env.VITE_RELEASE_CATALOG_TOKEN||'');
  const build=spawnSync(process.execPath,['node_modules/vite/bin/vite.js','build'],{stdio:'inherit'});assert.equal(build.status,0,build.error?.message||'Vite failed');
  await clearDeliveredAssets('dist');
  const pruned=await pruneUnusedPublicPosters(source,delivery,{out:'dist'});

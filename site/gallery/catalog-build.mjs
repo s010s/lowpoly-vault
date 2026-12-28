@@ -1,6 +1,7 @@
 import {releaseCatalogPath} from '../release-catalog-path.js';
 import {resolveGlbRoles} from '../glb-roles.mjs';
-import {makeGalleryReleaseIdentity} from './pilot-production-core.js';
+import {makeGalleryReleaseIdentity,pilotBindingField,PILOT_IDS} from './pilot-production-core.js';
+import {validateProductionAgxBuild,verifyEmittedAgxDisplay} from './production-agx-build.mjs';
 /** Build-time presentation resolution. Provenance remains in the full manifest;
  * the browser receives the exact display fields after these source-bound checks. */
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
@@ -43,8 +44,10 @@ export function createGalleryCatalog(manifest,resources, {index=createCatalog(ma
 export async function writeGalleryCatalog(manifest,out,{root=process.cwd()}={}){
  const resources=JSON.parse(await readFile(resolve(root,'site/public/gallery/resources.json')));
  const result=createGalleryCatalog(manifest,resources);
- // Current core is deliberately old-pair only; future signed registry is a separate build gate.
- const releaseIdentity=makeGalleryReleaseIdentity(process.env.VITE_RELEASE_CATALOG_TOKEN||'');
+ // A non-null descriptor is an exact build gate, not an opt-out fallback.
+ const token=process.env.VITE_RELEASE_CATALOG_TOKEN||'',registry=await validateProductionAgxBuild(root,token);
+ if(registry){for(const id of PILOT_IDS){const row=result.assets.find(a=>a.id===id);if(!row)throw Error('Missing exact AgX pilot row '+id);row.agxDetailDisplay=pilotBindingField(registry.entries[id],registry);await verifyEmittedAgxDisplay(out,row,registry);}}
+ const releaseIdentity=makeGalleryReleaseIdentity(token,registry);
  if(releaseIdentity)result.gallery_release=releaseIdentity;
  // Only opt-in heading bounds authorize this byte gate. Check the actual
  // emitted right poster before advertising the extent; no global media rehash.

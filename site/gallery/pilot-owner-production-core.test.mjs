@@ -66,6 +66,8 @@ async function actualRuntimeFixture({rows,context,phone=false,lang='zh'}){
   detailHeadingLayout:{apply:count('headingApply'),refresh:count('headingRefresh')},
   setStageNotice:count('notice'),renderSummary:count('summary'),renderWheel:count('wheel'),syncMobileView:count('mobileView'),syncMobileChrome:count('mobileChrome'),
   canonicalEntrancePlan:()=>({opening:null,canonicalFirst:true}),hasCanonicalDetail:()=>true,wheelArtwork:()=>null,
+  currentPairField:()=>null, // controlled extraction; actual compiled registry is NULL
+  
   short:a=>a.name[state.lang],assetSummaryLine:a=>a.category,syncMetricCard:count('metric'),
   urlAsset:x=>origin+base+x,poster:a=>origin+base+a.galleryPosters.detail,
   selectPoster:(a)=>{log.push(['selectPoster',a.id]);const image=mockNode({modelId:a.id});nodes['#detail-poster']=image;return {image,ready:Promise.resolve(true),instant:true};},
