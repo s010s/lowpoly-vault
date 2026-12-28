@@ -170,7 +170,186 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Set the repository secret CLOUDFLARE_API_TOKEN"; exit 1; }
-          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/vault-version.jsonl" npx --yes wrangler@4.125.0 versions upload --config wrangler.jsonc --tag "${GITHUB_SHA:0:12}"
-          version=$(jq -ser '[.[] | select(.type == "version-upload" and .worker_name == "lowpoly-vault")] | if length == 1 then .[0].version_id else error("Missing unique Vault version") end | select(test("^[0-9a-fA-F-]{36}$"))' "$RUNNER_TEMP/vault-version.jsonl")
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid release commit"; exit 1; }
+          version_receipt=$(mktemp "$RUNNER_TEMP/vault-version.XXXXXX.jsonl")
+          trap 'rm -f -- "$version_receipt"' EXIT
+          WRANGLER_OUTPUT_FILE_PATH="$version_receipt" npx --yes wrangler@4.125.0 versions upload --config wrangler.jsonc --tag "${GITHUB_SHA:0:12}"
+          version=$(python3 - "$version_receipt" <<'PY_UPLOAD'
+          import json, math, re, sys
+
+          def unique_object(pairs):
+              result = {}
+              for key, value in pairs:
+                  if key in result:
+                      raise ValueError("duplicate JSON key")
+                  result[key] = value
+              return result
+
+          def invalid_constant(_value):
+              raise ValueError("invalid JSON constant")
+
+          def finite_float(value):
+              number = float(value)
+              if not math.isfinite(number):
+                  raise ValueError("non-finite JSON number")
+              return number
+
+          try:
+              with open(sys.argv[1], encoding="utf-8") as receipt:
+                  records = [
+                      json.loads(line, object_pairs_hook=unique_object,
+                                 parse_constant=invalid_constant, parse_float=finite_float)
+                      for line in receipt if line.strip()
+                  ]
+              if any(not isinstance(record, dict) for record in records):
+                  raise ValueError("invalid JSONL record")
+              matching = [
+                  record for record in records
+                  if record.get("type") == "version-upload"
+                  and record.get("worker_name") == "lowpoly-vault"
+              ]
+              if len(matching) != 1:
+                  raise ValueError("not one Vault upload")
+              version = matching[0].get("version_id")
+              if not isinstance(version, str) or not re.fullmatch(
+                  r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+                  version,
+              ):
+                  raise ValueError("invalid version UUID")
+          except (OSError, ValueError, RecursionError):
+              sys.exit(1)
+          print(version)
+          PY_UPLOAD
+          ) || { echo "::error::Missing unique Vault version UUID in strict JSONL receipt"; exit 1; }
+          # The upload may succeed before this exact version becomes readable.
+          # Retry only the observed Cloudflare 100146 read error, never upload
+          # or deploy again, and never fall back to latest/listed versions.
+          python3 - "$version" "${GITHUB_SHA:0:12}" <<'PY'
+          import json, math, os, re, signal, subprocess, sys, time
+
+          version, tag = sys.argv[1:]
+          command = ["npx", "--yes", "wrangler@4.125.0", "versions", "view",
+                     version, "--config", "wrangler.jsonc", "--json"]
+          deadline = time.monotonic() + 40
+          ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+          expected_error = (
+              "The requested Worker version could not be found, "
+              "please check the ID being passed and try again. [code: 100146]"
+          )
+
+          def stop(message):
+              sys.exit("::error::" + message)
+
+          def unique_json_object(pairs):
+              result = {}
+              for key, value in pairs:
+                  if key in result:
+                      raise ValueError("duplicate JSON key")
+                  result[key] = value
+              return result
+
+          def invalid_constant(_value):
+              raise ValueError("invalid JSON constant")
+
+          def finite_float(value):
+              number = float(value)
+              if not math.isfinite(number):
+                  raise ValueError("non-finite JSON number")
+              return number
+
+          for attempt, delay in enumerate((0, 2, 4, 8), start=1):
+              if time.monotonic() + delay >= deadline:
+                  stop("Vault version visibility deadline exhausted")
+              time.sleep(delay)
+              remaining = deadline - time.monotonic()
+              if remaining <= 0:
+                  stop("Vault version visibility deadline exhausted")
+              # No text from the response or subprocess error reaches CI logs.
+              # Kill the whole query process group on timeout, not just npx.
+              try:
+                  process = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                             stderr=subprocess.PIPE, start_new_session=True)
+                  try:
+                      stdout, stderr = process.communicate(timeout=min(6, remaining))
+                  except subprocess.TimeoutExpired:
+                      try:
+                          os.killpg(process.pid, signal.SIGKILL)
+                      except ProcessLookupError:
+                          pass
+                      try:
+                          process.communicate(timeout=1)
+                      except subprocess.TimeoutExpired:
+                          process.stdout.close()
+                          process.stderr.close()
+                      stop("Vault version view timed out; deployment not attempted")
+              except OSError:
+                  stop("Unable to execute Vault version view; deployment not attempted")
+              if time.monotonic() > deadline:
+                  stop("Vault version visibility deadline exhausted")
+              if process.returncode == 0:
+                  try:
+                      result = json.loads(
+                          stdout.decode("utf-8"), object_pairs_hook=unique_json_object,
+                          parse_constant=invalid_constant, parse_float=finite_float,
+                      )
+                  except (ValueError, UnicodeError, RecursionError):
+                      stop("Malformed Vault version view JSON")
+                  if (not isinstance(result, dict)
+                      or result.get("id") != version
+                      or not isinstance(result.get("annotations"), dict)
+                      or result["annotations"].get("workers/tag") != tag):
+                      stop("Vault version view did not match uploaded ID and commit tag")
+                  print(f"Vault exact version {version} tag {tag} readable (attempt {attempt})")
+                  break
+
+              # Fail closed: accept the complete known message, optionally
+              # with only the normal Wrangler error header for this exact
+              # account/Worker/version and the fixed issue/log footer.
+              # Never search for a matching snippet amid unrelated diagnostics.
+              # This rejects every extra status/error (including bare 4xx/5xx)
+              # without trying to enumerate or interpret additional errors.
+              def normalized(stream):
+                  return " ".join(ansi.sub("", stream.decode("utf-8", "replace")).split())
+
+              account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+              account_pattern = (
+                  re.escape(account) if re.fullmatch(r"[0-9a-fA-F]{32}", account)
+                  else r"[0-9a-fA-F]{32}"
+              )
+              header = (
+                  r"(?:(?:✘|X) )?\[ERROR\] A request to the Cloudflare API "
+                  + r"\(/accounts/" + account_pattern
+                  + r"/workers/(?:scripts|workers)/lowpoly-vault/versions/"
+                  + re.escape(version) + r"\) failed\. "
+              )
+              issue_url = "https://github.com/cloudflare/workers-sdk/issues/new/choose"
+              bug_footer = (
+                  r" (?:If you think this is a bug then please create an issue at |"
+                  r"If you think this is a bug, please open an issue at: )"
+                  + re.escape(issue_url)
+              )
+              log_footer = (
+                  r' 🪵 Logs were written to "/[A-Za-z0-9_./-]*/wrangler-'
+                  r'[0-9T_.:-]+\.log"'
+              )
+              envelope = (
+                  r"(?:" + header + r")?" + re.escape(expected_error)
+                  + r"(?:" + bug_footer + r")?"
+                  + r"(?:" + log_footer + r")?"
+              )
+              # Streams can be delivered separately, e.g. header on stderr
+              # and log location on stdout. Both must be fully accounted for.
+              out, err = normalized(stdout), normalized(stderr)
+              recognized = any(
+                  re.fullmatch(envelope, " ".join(x for x in streams if x))
+                  for streams in ((out, err), (err, out))
+              )
+              if process.returncode != 1 or not recognized:
+                  stop("Vault version view failed with an unrecognized error; deployment not attempted")
+              if attempt == 4:
+                  stop("Vault exact version still not readable after 4 attempts")
+              print(f"Vault exact version not readable (100146), bounded read retry {attempt}/3")
+          PY
           npx --yes wrangler@4.125.0 versions deploy "${version}@100%" --config wrangler.jsonc --yes
