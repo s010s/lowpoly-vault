@@ -36,27 +36,35 @@
     thumbnail.addEventListener('load',loaded);thumbnail.addEventListener('error',fail);
     if(thumbnail.hasAttribute('src')&&thumbnail.complete){if(thumbnail.naturalWidth>0)loaded();else fail();}
   }
-  const url=new URL(location.href),requested=url.searchParams.get('model');
+  const url=new URL(location.href),modelQueries=url.searchParams.getAll('model'),requested=modelQueries.length===1?modelQueries[0]:null;
   const requestedCategory=url.searchParams.get('category');
   const explicit=rows.find(row=>row.dataset.id===requested);
+  const guardedOwner=document.documentElement.dataset.pilotOwnerRequest;
+  const guarded=!!guardedOwner&&guardedOwner===requested;
+  const pilotGuard=guarded&&['messelornis','crevasse-splay'].includes(guardedOwner);
   const categoryMatch=!explicit&&requestedCategory&&requestedCategory!=='all'?rows.find(row=>row.dataset.category===requestedCategory):null;
-  const selected=explicit||categoryMatch||rows.find(row=>row.dataset.selected==='true')||rows[0];
-  const mobileDetail=!!explicit&&matchMedia('(max-width:760px)').matches;
+  const selected=guarded?(explicit||null):(explicit||categoryMatch||rows.find(row=>row.dataset.selected==='true')||rows[0]);
+  const mobileDetail=!!(explicit||guarded)&&matchMedia('(max-width:760px)').matches;
   document.body.classList.toggle('mobile-detail',mobileDetail);
   const back=root.querySelector('#mobile-back');
   url.searchParams.delete('model');back.href=url.pathname+url.search;back.hidden=!mobileDetail;
   const setText=(id,value)=>{const node=root.querySelector('#'+id);if(node&&value!==undefined)node.textContent=value;};
   const previous=rows.find(row=>row.dataset.selected==='true');
-  if(previous&&previous!==selected)previous.dataset.selected='false';
+  if(previous&&previous!==selected){previous.dataset.selected='false';previous.removeAttribute('aria-current');}
+  if(selected){
   selected.dataset.selected='true';
   selected.setAttribute('aria-current','true');
-  const image=root.querySelector('#detail-poster');
+  let image=root.querySelector('#detail-poster');
+  if(guarded){
+    const fresh=document.createElement('img');fresh.id='detail-poster';fresh.alt=selected.getAttribute('aria-label');fresh.decoding='async';fresh.fetchPriority='high';fresh.width=1536;fresh.height=1536;fresh.dataset.modelId=selected.dataset.id;fresh.dataset.glbSha=selected.dataset.ownerRaw||selected.dataset.pilotRaw||'';fresh.dataset.state='pending-release';fresh.style.visibility='hidden';image.replaceWith(fresh);image=fresh;
+    const pending=root.querySelector('#pilot-owner-status');if(pending)pending.textContent=document.documentElement.lang==='zh-CN'?'正在准备当前模型预览…':'Preparing the selected preview…';
+  }
   // A changed img.src may continue painting the previously decoded SSG image
   // until the new selection's pixels arrive. Never label that old animal as
   // the requested one. The original default/no-JS poster keeps its fast path.
   const expectedPoster=new URL(selected.dataset.poster,document.baseURI).href;
   const initialPoster=image.currentSrc||image.src;
-  if(initialPoster!==expectedPoster){
+  if(!guarded&&initialPoster!==expectedPoster){
     image.style.visibility='hidden';
     const reveal=()=>{
       if(image.currentSrc!==expectedPoster||!image.complete||!image.naturalWidth)return;
@@ -71,6 +79,29 @@
   const dlSize=root.querySelector('#download em');if(dlSize)dlSize.textContent=selected.dataset.fileSize==='—'?'':(selected.dataset.fileSize||'');
   const blendSize=root.querySelector('#blend em');if(blendSize)blendSize.textContent=selected.dataset.blendSize||'';
   for(const id of ['download','blend','info'])root.querySelector('#'+id).href=selected.dataset[id];
+  if(explicit&&selected===explicit){root.dataset.pilotOwnerBound=selected.dataset.id;image.dataset.modelId=selected.dataset.id;image.dataset.glbSha=selected.dataset.ownerRaw||selected.dataset.pilotRaw||'';}
+  if(guarded){
+    root.dataset.pilotOwnerBound=selected.dataset.id;
+    for(const node of root.querySelectorAll('.heading,.download-card')){node.inert=false;node.removeAttribute('aria-hidden');}
+    delete document.documentElement.dataset.pilotOwnerPending;
+    // Pilot media waits for authoritative pair/profile verification. Ordinary
+    // native current-owner raster can load immediately after source binding.
+  }
+  if(explicit&&selected===explicit&&!pilotGuard){
+    // The SSR row and its current ID own the visible pixels. A new image node
+    // for a different owner prevents retained pixels of the old source.
+    const nativeSrc=new URL(selected.dataset.poster,document.baseURI).href;
+    image.dataset.source='canonical';image.dataset.state='loading';
+    const active=()=>root.isConnected!==false&&root.querySelector('#detail-poster')===image&&root.dataset.pilotOwnerBound===selected.dataset.id;
+    const settle=ok=>{if(!active())return;image.dataset.state=ok?'ready':'error';image.style.visibility=ok?'visible':'hidden';const el=document.documentElement;if(el.dataset.pilotOwnerRequest===selected.dataset.id){delete el.dataset.pilotOwnerPending;delete el.dataset.pilotMediaPending;delete el.dataset.pilotOwnerRequest;}const pending=root.querySelector('#pilot-owner-status');if(pending){pending.hidden=ok;if(!ok)pending.textContent=el.lang==='zh-CN'?'当前模型预览暂不可用':'Selected model preview unavailable';}};
+    const decoded=()=>{if(!active()||image.currentSrc!==nativeSrc||!image.complete||!image.naturalWidth)return;try{Promise.resolve(image.decode?.()).then(()=>{if(image.currentSrc===nativeSrc&&image.complete&&image.naturalWidth)settle(true);},()=>settle(false));}catch{settle(false);}};
+    image.onload=decoded;image.onerror=()=>settle(false);
+    if(image.src!==nativeSrc){image.style.visibility='hidden';image.src=nativeSrc;}
+    if(image.complete&&image.naturalWidth)decoded();
+  }
+  }else if(guarded){
+    const pending=root.querySelector('#pilot-owner-status');if(pending)pending.textContent=document.documentElement.lang==='zh-CN'?'当前模型暂不可用':'Selected model unavailable';
+  }
   // Native lazy loading fetches rows far outside the clipped wheel. Until the
   // full app mounts, observe this actual scrolling viewport with zero overscan.
   const visible=new Set();
@@ -109,7 +140,7 @@
       host.style.opacity=String(reduced?1:Math.max(.55,1-.1*Math.abs(distance)));
     }
   };
-  if(!mobileDetail)wheel.scrollTop=rows.indexOf(selected)*128;
+  if(!mobileDetail&&selected)wheel.scrollTop=rows.indexOf(selected)*128;
   root.dataset.startupInitialized='true';paint();
   const observe=()=>{if(!mobileDetail)for(const row of rows)observer.observe(row.querySelector('.slot-image img'));};observe();
   // Detached roots must not keep observing the entire native catalog.

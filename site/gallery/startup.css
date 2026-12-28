@@ -31,3 +31,19 @@ body[data-static-route="models"]:not([data-gallery])>:not(#static-route-content)
 /* Script-managed images have a no-JS counterpart in noscript. */
 .gallery-static .slot-image img:not([src]){visibility:hidden}
 .gallery-static:not([data-startup-initialized]) .slot-image>img{display:none}
+
+/* Explicit gallery URL: never paint another SSR owner before the startup script.
+   Keep left list, studio backdrop, layout and honest pending status visible. */
+html[data-pilot-owner-pending=true] #static-route-content .heading,
+html[data-pilot-owner-pending=true] #static-route-content .download-card,
+html[data-pilot-owner-pending=true] .workspace .heading,
+html[data-pilot-owner-pending=true] .workspace .download-card,
+html[data-pilot-owner-pending=true] #detail-poster,
+html[data-pilot-media-pending=true] #detail-poster{visibility:hidden!important;pointer-events:none!important;transition:none!important}
+html[data-pilot-owner-pending=true] #static-route-content .slot[data-selected=true] .slot-marker{background:var(--vault-surface);box-shadow:none;border-color:var(--vault-line)}
+html[data-pilot-owner-pending=true] #static-route-content .slot[data-selected=true] .slot-copy strong{opacity:.44}
+#pilot-owner-status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;padding:.55em .8em;border-radius:.7rem;background:var(--vault-panel,#f9f7f1);color:var(--vault-text,#383832);font-size:.875rem;pointer-events:none}
+html[data-pilot-owner-pending=true] #pilot-owner-status,html[data-pilot-media-pending=true] #pilot-owner-status{display:block!important;visibility:visible!important}
+.gallery-static #detail-poster:not([src]){visibility:hidden}
+.gallery-static .gallery-noscript-detail{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;mix-blend-mode:normal;opacity:1;pointer-events:none;transform:translateX(calc(-1 * min(6cqw,6cqh)))}
+body.mobile-detail .gallery-static .gallery-noscript-detail{transform:none}

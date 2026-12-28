@@ -6,7 +6,7 @@ import { createCuration, CATALOG_DATA } from './curation.js';
 import { words } from './words.js';
 import { museumEditionHref } from './museum-edition-links.js';
 import { homepageStartupStyle } from './home-startup.mjs';
-import { galleryStartupResources, galleryStartupContent } from './gallery/startup.mjs';
+import { galleryStartupResources, galleryStartupContent, galleryStartupDefaultOwner } from './gallery/startup.mjs';
 import {
   HOME_FEATURED_SPECS, categoryLabel, isUserFacingPack, curatedPackLabel, formatBytes, renderNoticesMarkdown,
 } from './shared-ui.js';
@@ -156,7 +156,13 @@ export async function writeStaticRoutes(manifest, outDir, { base = process.env.S
     if (route.type === 'models' && galleryCatalogPath) {
       html = html.replace('</head>', `<link rel="preload" as="fetch" crossorigin href="${escape(base + galleryCatalogPath)}" data-gallery-catalog="${escape(galleryCatalogPath)}"></head>`);
     }
-    if (route.type === 'models') html = html.replace('<html lang="' + route.lang + '">', '<html lang="' + route.lang + '" data-application="gallery">').replace('</head>', galleryStartup.style + '</head>');
+    if (route.type === 'models') {
+      const release=process.env.VITE_RELEASE_CATALOG_TOKEN||'';
+      const stamp=/^[a-f0-9]{40}$/.test(release)?`<meta name="gallery-source-commit" content="${release}">`:'';
+      const defaultOwner=galleryStartupDefaultOwner(manifest?.assets||[],route.page||0);
+      const ownerMeta=defaultOwner?`<meta name="gallery-default-owner" content="${escape(defaultOwner.id)}">`:'';
+      html=html.replace('<html lang="'+route.lang+'">','<html lang="'+route.lang+'" data-application="gallery">').replace('</head>',ownerMeta+galleryStartup.ownerHead+stamp+galleryStartup.style+'</head>');
+    }
     html = html.replace(/<body\b([^>]*)>/, `<body$1 data-static-route="${route.type}"${review ? ' data-review-only="true"' : ''} data-site-base="${escape(base)}">`);
     html = html.replace(/(<a\b[^>]*?)href=["'][^"']*["']([^>]*data-route=["'](home|catalog|models|about|notices)["'][^>]*>)/g, (_, start, rest, type) => `${start}href="${routeHref({ type, lang: route.lang }, base)}"${rest}`);
     html = html.replace(/(<a\b[^>]*?)href=["'][^"']*["']([^>]*data-browse[^>]*>)/g, (_, start, rest) => `${start}href="${routeHref({ type: 'models', lang: route.lang }, base)}"${rest}`);

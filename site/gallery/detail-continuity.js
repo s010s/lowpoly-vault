@@ -67,6 +67,45 @@ function samePoseAsDetail(asset) {
     && Math.abs((spec.elevation ?? CANONICAL_ELEVATION) - CANONICAL_ELEVATION) < 0.5;
 }
 
+/** A successful current detail draw owns the pixels in the very same JS turn.
+ * Reduced-motion CSS also specifies opacity transitions with !important, so
+ * ordinary inline transition:none is NOT sufficient: an old raster and its
+ * baked shadow can otherwise remain superimposed on a real WebGL frame.
+ * The current draw's renderer token, app selection epoch, owner and exact
+ * connected poster node all have to match before retiring either raster. */
+export function retireMatchingDetailRaster({image,currentImage,selectionVersion,expectedVersion,ownerId,selectedId,stageId,drawId,drawToken,currentRenderToken,clearBridge}={}){
+ if(!image||image!==currentImage||image.isConnected!==true||!ownerId||image.dataset.modelId!==ownerId||selectedId!==ownerId||stageId!==ownerId||drawId!==ownerId||selectionVersion!==expectedVersion||!Number.isSafeInteger(drawToken)||drawToken!==currentRenderToken)return false;
+ if(image.dataset.liveRasterRetiredVersion===String(expectedVersion)&&image.dataset.liveRasterRetiredToken===String(drawToken))return true;
+ for(const animation of image.getAnimations?.()||[]){try{animation.cancel();}catch{}}
+ image.dataset.liveRasterRetiredVersion=String(expectedVersion);image.dataset.liveRasterRetiredToken=String(drawToken);
+ // All three are immediate, important, scoped to this retired image only.
+ // visibility also suppresses a compositor's already-running opacity tween.
+ image.style.setProperty('transition','none','important');
+ image.style.setProperty('opacity','0','important');
+ image.style.setProperty('visibility','hidden','important');
+ clearBridge?.();
+ return true;
+}
+export function resetRetiredDetailRaster(image){
+ if(!image?.dataset||!Object.hasOwn(image.dataset,'liveRasterRetiredVersion'))return false;
+ delete image.dataset.liveRasterRetiredVersion;delete image.dataset.liveRasterRetiredToken;
+ for(const property of ['transition','opacity','visibility'])image.style.removeProperty(property);
+ return true;
+}
+/** Restore only a truly decoded current same-owner, same-version old D.
+ * Context-loss/failed draw can retire before the ready acknowledgment; an
+ * obsolete selection/image or an integrity error must never resurrect it. */
+export function recoverRetiredDetailRaster({image,currentImage,ownerId,version,expectedSha,expectedSrc,allow=true}={}){
+ if(!image?.dataset||!Object.hasOwn(image.dataset,'liveRasterRetiredVersion'))return {retired:false,revealed:false,stale:false};
+ if(image!==currentImage||image.isConnected!==true||image.dataset.modelId!==ownerId||image.dataset.liveRasterRetiredVersion!==String(version))return {retired:true,revealed:false,stale:true};
+ const revealed=!!(allow&&expectedSrc&&image.dataset.glbSha===(expectedSha||'')&&image.dataset.source==='canonical'&&image.dataset.state==='ready'&&image.currentSrc===expectedSrc&&image.complete&&image.naturalWidth>0&&image.naturalHeight>0);
+ resetRetiredDetailRaster(image);
+ // Avoid a new transition on recovery; this node is the only presentation.
+ image.style.setProperty('transition','none','important');
+ image.style.visibility=revealed?'visible':'hidden';
+ return {retired:true,revealed,stale:false};
+}
+
 /** Bridge the released wheel raster to the canonical poster without another request. */
 export function createStagePoster(stage, reduced, mobile) {
   let current;

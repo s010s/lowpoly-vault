@@ -1,5 +1,7 @@
 import {releaseCatalogPath} from '../release-catalog-path.js';
 import {resolveGlbRoles} from '../glb-roles.mjs';
+import {verifyPilotHandshake,readPilotHeadBinding} from './pilot-production-core.js';
+import {getStoredWireframe} from '../shared-ui.js';
 /** The release manifest owns membership. Reviewed resources only decorate matching bytes. */
 import {parseRoute,routeHref} from '../routes.js';
 import {siteRoot,assetURL} from './urls.js';
@@ -45,16 +47,19 @@ export function validateGalleryCatalog(index, prepared, { reviewOnly = false } =
 let loadGeneration = 0;
 export async function loadGalleryCatalog({fetchImpl=fetch,signal}={}) {
   const generation = ++loadGeneration;
-  const read=async path=>{const response=await fetchImpl(assetURL(path),{signal});if(!response.ok)throw new Error(`Catalog request failed (${response.status}).`);return response.json();};
+  const read=async path=>{const response=await fetchImpl(assetURL(path),{signal});if(!response.ok)throw new Error(`Catalog request failed (${response.status}).`);return {index:await response.json(),responseURL:response.url,redirected:!!response.redirected};};
   const browsePath=releaseCatalogPath('gallery-browse');
   const preload=document.querySelector?.('link[data-gallery-catalog]');
-  const index=await read(preload?.dataset.galleryCatalog===browsePath?browsePath:releaseCatalogPath('gallery'));
+  const headBinding=readPilotHeadBinding(document);
+  const requestPath=preload?.dataset.galleryCatalog===browsePath?browsePath:releaseCatalogPath('gallery');
+  const {index,responseURL,redirected}=await read(requestPath);
   if (signal?.aborted) throw signal.reason || new DOMException('Catalog load aborted.','AbortError');
   if (generation !== loadGeneration) throw new DOMException('Catalog load superseded.','AbortError');
   const prepared=validateGalleryModels(index,{allowReview:document.body.dataset.reviewOnly==='true'});
   validateGalleryCatalog(index,prepared,{reviewOnly:index.review_only===true});
   // One generated response contains the resolved display fields and matching facets.
-  models=prepared;catalog={manifest:{review_only:index.review_only},worlds:index.worlds,packs:index.packs,route:parseRoute(location.pathname,siteRoot.pathname)};
+  const pilotRelease=verifyPilotHandshake({url:location.href,compiledRelease:import.meta.env?.VITE_RELEASE_CATALOG_TOKEN,...headBinding,requestPath,responseURL,redirected,index,allowLoopback:import.meta.env?.VITE_PILOT_LOCAL_TEST==='true',isPhone:globalThis.matchMedia?.('(max-width:760px)')?.matches===true,wire:getStoredWireframe()});
+  models=prepared;catalog={manifest:{review_only:index.review_only},worlds:index.worlds,packs:index.packs,route:parseRoute(location.pathname,siteRoot.pathname),pilotRelease};
   return {models,catalog};
 }
 export const emptyFacets=()=>({worlds:[],packs:[],category:[],collection:[],triangleBand:[],triangleMax:[]});
