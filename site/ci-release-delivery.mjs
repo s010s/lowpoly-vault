@@ -75,6 +75,90 @@ function hasLocalizedHeading(html, name) {
   return [...markup.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi)].some(match => match[1].replace(/<[^>]*>/g, '').trim() === escapeHTML(name));
 }
 
+
+const OFFICIAL_MARKER_WAIT_MS = 120000;
+const MARKER_POLL_MS = 5000;
+const MARKER_MAX_REQUEST_MS = 10000;
+function invalidMarker(reason, status) {
+  const error = new Error(reason);
+  error.delivery_error_kind = 'INVALID_DEPLOYMENT_MARKER';
+  error.delivery_failure_details = {path: 'release-build.json', http_status: status};
+  return error;
+}
+async function waitForExpectedMarker({get, expectedSha, waitMs, sleep, now}) {
+  // All attempts share one monotonic deadline, not the normal per-resource
+  // retry budget. No catalog or model requests are made in this phase.
+  const start = now(), deadline = start + waitMs;
+  const maxAttempts = Math.ceil(waitMs / MARKER_POLL_MS) + 1;
+  const readiness = {status: 'WAITING', expected_source_commit: expectedSha,
+    max_wait_ms: waitMs, poll_interval_ms: MARKER_POLL_MS,
+    started_at: new Date().toISOString(), observations: []};
+  const observe = entry => {
+    readiness.observations.push({observed_at: new Date().toISOString(),
+      elapsed_ms: Math.max(0, Math.round(now() - start)), ...entry});
+  };
+  const finish = status => {
+    readiness.status = status;
+    readiness.attempt_count = readiness.observations.length;
+    readiness.elapsed_ms = Math.max(0, Math.round(now() - start));
+    readiness.finished_at = new Date().toISOString();
+    return readiness;
+  };
+  const fail = (error, status) => { error.marker_readiness = finish(status); throw error; };
+  let lastSource;
+  while (readiness.observations.length < maxAttempts) {
+    const remaining = deadline - now();
+    if (remaining < 1) break;
+    let interval = MARKER_POLL_MS;
+    try {
+      const response = await get('release-build.json', {retries: 0, timeoutMs: Math.floor(Math.min(MARKER_MAX_REQUEST_MS, remaining))});
+      if (response.status !== 200) {
+        if (response.body) await response.body.cancel().catch(() => {});
+        throw invalidMarker('Release marker must be HTTP 200', response.status);
+      }
+      let marker;
+      try { marker = await response.json(); }
+      catch (error) {
+        // Malformed JSON is a genuine invalid marker, not a propagation delay.
+        if (isRetryableFetchError(error)) throw error;
+        throw invalidMarker('Invalid release marker JSON', response.status);
+      }
+      if (typeof marker?.source_commit !== 'string' || !/^[a-f0-9]{40}$/.test(marker.source_commit)) {
+        throw invalidMarker('Invalid release marker source commit', response.status);
+      }
+      lastSource = marker.source_commit;
+      const current = lastSource === expectedSha, inBudget = now() <= deadline;
+      observe({http_status: response.status, source_commit: lastSource,
+        result: current ? (inBudget ? 'CURRENT' : 'CURRENT_LATE') : 'STALE'});
+      if (current && inBudget) return {marker, readiness: finish('READY')};
+      if (current) break;
+    } catch (error) {
+      const status = error.delivery_failure_details?.http_status;
+      const retryable = isRetryableFetchError(error) ||
+        (error.delivery_error_kind === 'HTTP_RESPONSE_ERROR' && RETRYABLE_HTTP_STATUSES.has(status));
+      observe({...(status === undefined ? {} : {http_status: status}),
+        result: retryable ? 'TRANSIENT' : 'PERMANENT',
+        error_kind: error.delivery_error_kind || error.name || 'ERROR'});
+      if (!retryable) fail(error, 'FAIL');
+      // Respect server rate limits, inside this same bounded marker budget.
+      interval = Math.max(interval, parseRetryAfterMs(error.delivery_failure_details?.response_headers?.['retry-after']) ?? 0);
+    }
+    const left = deadline - now();
+    if (left <= 0 || readiness.observations.length >= maxAttempts) break;
+    const delay = Math.min(interval, left);
+    console.log('DEPLOYMENT_MARKER_WAIT', JSON.stringify({
+      expected_source_commit: expectedSha, ...readiness.observations.at(-1), wait_ms: delay,
+    }));
+    await sleep(delay);
+  }
+  const error = new Error('Deployment not yet current: release marker propagation timed out');
+  error.delivery_error_kind = 'DEPLOYMENT_PROPAGATION_TIMEOUT';
+  error.delivery_failure_details = {path: 'release-build.json', expected_source_commit: expectedSha,
+    last_observed_source_commit: lastSource ?? null, attempts: readiness.observations.length,
+    elapsed_ms: Math.max(0, Math.round(now() - start))};
+  fail(error, 'TIMEOUT');
+}
+
 export async function checkDelivery({
   baseURL,
   expectedSha,
@@ -87,14 +171,17 @@ export async function checkDelivery({
   retryBaseMs = DEFAULT_RETRY_BASE_MS,
   maxRetryDelayMs = DEFAULT_MAX_RETRY_DELAY_MS,
   sleep = ms => new Promise(done => setTimeout(done, ms)),
+  markerWaitMs = 0,
+  markerNow = () => performance.now(),
 }) {
   commit(expectedSha);
   assert(Number.isInteger(concurrency) && concurrency > 0 && concurrency <= 8);
   assert(Number.isInteger(maxRetries) && maxRetries >= 0 && maxRetries <= 10);
+  assert(Number.isInteger(markerWaitMs) && markerWaitMs >= 0 && markerWaitMs <= OFFICIAL_MARKER_WAIT_MS);
   const base = new URL(baseURL);
   assert(['https:', 'http:'].includes(base.protocol) && !base.username && !base.password, 'Invalid site URL');
   if (!base.pathname.endsWith('/')) base.pathname += '/';
-  const get = async path => {
+  const get = async (path, {retries = maxRetries, timeoutMs = 60000} = {}) => {
     assert(typeof path === 'string' && !path.startsWith('/') && !path.includes('..') && !path.includes('\\'), 'Unsafe delivery path');
     const url = new URL(path, base);
     assert(url.origin === base.origin && url.pathname.startsWith(base.pathname), 'Delivery path escapes site');
@@ -102,29 +189,32 @@ export async function checkDelivery({
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
-        response = await fetcher(url, {signal: AbortSignal.timeout(60000), cache: 'no-store'});
+        response = await fetcher(url, {signal: AbortSignal.timeout(timeoutMs), cache: 'no-store'});
       } catch (error) {
-        if (attempt < maxRetries && isRetryableFetchError(error)) {
+        if (attempt < retries && isRetryableFetchError(error)) {
           const delay = retryDelayMs(attempt, null, retryBaseMs, maxRetryDelayMs);
-          console.log('DELIVERY_RETRY', path, `${error.name || 'Error'} (attempt ${attempt + 1}/${maxRetries}, wait ${delay}ms)`);
+          console.log('DELIVERY_RETRY', path, `${error.name || 'Error'} (attempt ${attempt + 1}/${retries}, wait ${delay}ms)`);
           await sleep(delay);
           continue;
         }
         throw error;
       }
       if (response.ok) return response;
-      if (attempt < maxRetries && RETRYABLE_HTTP_STATUSES.has(response.status)) {
+      if (attempt < retries && RETRYABLE_HTTP_STATUSES.has(response.status)) {
         const delay = retryDelayMs(attempt, response, retryBaseMs, maxRetryDelayMs);
         if (response.body) await response.body.cancel().catch(() => {});
-        console.log('DELIVERY_RETRY', path, `HTTP ${response.status} (attempt ${attempt + 1}/${maxRetries}, wait ${delay}ms)`);
+        console.log('DELIVERY_RETRY', path, `HTTP ${response.status} (attempt ${attempt + 1}/${retries}, wait ${delay}ms)`);
         await sleep(delay);
         continue;
       }
       throw await httpFailure(path, response);
     }
   };
-  const marker = await (await get('release-build.json')).json();
+  const {marker, readiness: markerReadiness} = markerWaitMs
+    ? await waitForExpectedMarker({get, expectedSha, waitMs: markerWaitMs, sleep, now: markerNow})
+    : {marker: await (await get('release-build.json')).json()};
   assert.equal(marker.source_commit, expectedSha, 'Deployment not yet current');
+  try {
   const live = await (await get('assets/manifest.json')).json();
   const pinnedGallery=releaseCatalogPath('gallery',expectedSha);
   assert(!marker.gallery_path||['assets/gallery.json',pinnedGallery].includes(marker.gallery_path), 'Wrong gallery release path');
@@ -150,6 +240,7 @@ export async function checkDelivery({
   const report = {status: 'RUNNING', source_commit: expectedSha, started_at: new Date().toISOString(),
     scope: 'Actual HTTP GET bytes and localized HTML; no repeated model acceptance or browser/device interaction test.',
     total_catalog_ids: source.assets.length, selected_count: selected.length, models: []};
+  if (markerReadiness) report.marker_readiness = markerReadiness;
   const binary = async (path, expectedHash, expectedBytes) => {
     assert(/^[a-f0-9]{64}$/.test(expectedHash || ''), `Missing SHA: ${path}`);
     assert(Number.isInteger(expectedBytes) && expectedBytes > 0, `Missing size: ${path}`);
@@ -245,6 +336,10 @@ export async function checkDelivery({
   report.status = report.failed ? 'FAIL' : 'PASS';
   report.finished_at = new Date().toISOString();
   return report;
+  } catch (error) {
+    if (markerReadiness) error.marker_readiness = markerReadiness;
+    throw error;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -257,11 +352,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       return response.json();
     };
     const [baseline, source, resources] = await Promise.all([pinned(baselineSha, 'assets/manifest.json'), pinned(expectedSha, 'assets/manifest.json'), pinned(expectedSha, 'site/public/gallery/resources.json')]);
-    report = await checkDelivery({baseURL: process.env.SITE_URL, expectedSha, baseline, source, resources});
+    report = await checkDelivery({baseURL: process.env.SITE_URL, expectedSha, baseline, source, resources, markerWaitMs: OFFICIAL_MARKER_WAIT_MS});
     report.baseline_commit = baselineSha;
   } catch (error) {
     report = {status: 'FAIL', error: error.message, error_kind: error.delivery_error_kind || 'DELIVERY_CHECK_ERROR'};
     if (error.delivery_failure_details) report.failure_details = error.delivery_failure_details;
+    if (error.marker_readiness) report.marker_readiness = error.marker_readiness;
   }
   await mkdir('qa/live-smoke', {recursive: true});
   await writeFile('qa/live-smoke/release-delivery.json', JSON.stringify(report, null, 2) + '\n');

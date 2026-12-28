@@ -195,3 +195,146 @@ test('rejects changed opted-in ZIP bytes even if delivered manifest and URL agre
  assert.equal(report.status,'FAIL');
  assert.equal(report.models[0].error_kind,'CONTENT_HASH_MISMATCH');
 });
+
+function waitingFixture({markerResponses, markerWaitMs = 30000, fault} = {}) {
+  const {options, requests} = fixture({fault});
+  const original = options.fetcher, trace = [], delays = [], markerStartTimes = [];
+  let elapsed = 0, markerCalls = 0;
+  options.markerWaitMs = markerWaitMs;
+  options.markerNow = () => elapsed;
+  options.sleep = async ms => { delays.push(ms); elapsed += ms; };
+  options.fetcher = async (url, init) => {
+    const path = url.pathname.replace('/vault/', '');
+    trace.push(path);
+    assert.equal(url.searchParams.get('deployment'), expectedSha);
+    assert.equal(init.cache, 'no-store');
+    if (path !== 'release-build.json') return original(url, init);
+    markerStartTimes.push(elapsed);
+    const response = markerResponses[Math.min(markerCalls++, markerResponses.length - 1)];
+    if (typeof response === 'function') return response({advance: ms => { elapsed += ms; }, init});
+    return Response.json({source_commit: response, models: 3});
+  };
+  return {options, requests, trace, delays, markerStartTimes, elapsed: () => elapsed};
+}
+test('production marker gate immediately accepts exact source without extra requests or sleeps', async () => {
+  const {options, trace, delays} = waitingFixture({markerResponses: [expectedSha]});
+  const report = await checkDelivery(options);
+  assert.equal(report.status, 'PASS'); assert.equal(report.passed, 2);
+  assert.deepEqual(delays, []); assert.equal(trace.length, 13);
+  assert.equal(report.marker_readiness.status, 'READY');
+  assert.equal(report.marker_readiness.attempt_count, 1);
+  assert.equal(report.marker_readiness.observations[0].source_commit, expectedSha);
+});
+test('production marker gate waits only for exact source, then runs original delivery checks once', async () => {
+  const stale = 'd'.repeat(40);
+  const {options, trace, delays, markerStartTimes} = waitingFixture({markerResponses: [stale, 'e'.repeat(40), expectedSha]});
+  const report = await checkDelivery(options);
+  assert.equal(report.status, 'PASS'); assert.equal(report.passed, 2);
+  assert.deepEqual(delays, [5000, 5000]); assert.deepEqual(markerStartTimes, [0, 5000, 10000]);
+  assert.deepEqual(trace.slice(0, 5), ['release-build.json', 'release-build.json', 'release-build.json', 'assets/manifest.json', 'assets/gallery.json']);
+  assert.equal(trace.length, 15);
+  assert.equal(report.marker_readiness.status, 'READY');
+  assert.deepEqual(report.marker_readiness.observations.map(x => x.result), ['STALE', 'STALE', 'CURRENT']);
+  assert.equal(report.marker_readiness.observations[0].source_commit, stale);
+  assert.equal(report.marker_readiness.elapsed_ms, 10000);
+});
+test('production marker deadline rejects persistent different source with no catalog or model requests', async () => {
+  const stale = 'd'.repeat(40);
+  const {options, trace, delays, elapsed} = waitingFixture({markerResponses: [stale], markerWaitMs: 120000});
+  await assert.rejects(checkDelivery(options), error => {
+    assert.equal(error.delivery_error_kind, 'DEPLOYMENT_PROPAGATION_TIMEOUT');
+    assert.equal(error.delivery_failure_details.expected_source_commit, expectedSha);
+    assert.equal(error.delivery_failure_details.last_observed_source_commit, stale);
+    assert.equal(error.marker_readiness.status, 'TIMEOUT');
+    assert.equal(error.marker_readiness.attempt_count, 24);
+    assert.equal(error.marker_readiness.elapsed_ms, 120000);
+    assert(!('selected_count' in error.marker_readiness));
+    return true;
+  });
+  assert.equal(elapsed(), 120000); assert.equal(trace.length, 24);
+  assert(trace.every(p => p === 'release-build.json'));
+  assert.deepEqual(delays, Array(24).fill(5000));
+});
+test('production marker accepts no current response observed after its total deadline', async () => {
+  const {options, trace, delays} = waitingFixture({markerWaitMs: 6000, markerResponses: [
+    ({advance}) => { advance(6001); return Response.json({source_commit: expectedSha, models: 3}); },
+  ]});
+  await assert.rejects(checkDelivery(options), error => {
+    assert.equal(error.delivery_error_kind, 'DEPLOYMENT_PROPAGATION_TIMEOUT');
+    assert.equal(error.marker_readiness.observations[0].result, 'CURRENT_LATE');
+    return true;
+  });
+  assert.deepEqual(trace, ['release-build.json']); assert.deepEqual(delays, []);
+});
+for (const [label, response, status] of [
+  ['HTTP 403', () => new Response('forbidden', {status: 403}), 403],
+  ['HTTP 404', () => new Response('missing', {status: 404}), 404],
+  ['HTTP 201', () => Response.json({source_commit: expectedSha}, {status: 201}), 201],
+  ['malformed JSON', () => new Response('{'), 200],
+  ['malformed source', () => Response.json({source_commit: 'not-a-commit'}), 200],
+  ['missing source', () => Response.json({models: 3}), 200],
+  ['non-string source', () => Response.json({source_commit: {toString: 1}}), 200],
+]) test(`production marker stops immediately on permanent ${label}`, async () => {
+  const {options, trace, delays} = waitingFixture({markerResponses: [response, expectedSha]});
+  await assert.rejects(checkDelivery(options), error => {
+    assert.equal(error.marker_readiness.status, 'FAIL');
+    assert.equal(error.marker_readiness.attempt_count, 1);
+    assert.equal(error.marker_readiness.observations[0].result, 'PERMANENT');
+    assert.equal(error.marker_readiness.observations[0].http_status, status);
+    return true;
+  });
+  assert.deepEqual(trace, ['release-build.json']); assert.deepEqual(delays, []);
+});
+test('production marker retries bounded transient statuses and transport only, honoring rate limit', async () => {
+  const {options, trace, delays} = waitingFixture({markerResponses: [
+    () => new Response('unavailable', {status: 503}),
+    () => new Response('rate limited', {status: 429, headers: {'retry-after': '7', 'set-cookie': 'secret-do-not-log'}}),
+    () => { throw new TypeError('network failure'); }, expectedSha,
+  ]});
+  const report = await checkDelivery(options);
+  assert.equal(report.status, 'PASS');
+  assert.deepEqual(delays, [5000, 7000, 5000]);
+  assert(trace.slice(0, 4).every(p => p === 'release-build.json'));
+  assert.equal(trace[4], 'assets/manifest.json');
+  assert.deepEqual(report.marker_readiness.observations.map(x => x.result), ['TRANSIENT', 'TRANSIENT', 'TRANSIENT', 'CURRENT']);
+  assert(!JSON.stringify(report).includes('secret-do-not-log'));
+});
+test('after exact marker, actual corrupt GLB still fails without restarting marker gate', async () => {
+  const {options, trace, delays} = waitingFixture({markerResponses: ['d'.repeat(40), expectedSha], fault: {path: 'assets/new-model.glb', body: 'wrong'}});
+  const report = await checkDelivery(options);
+  assert.equal(report.status, 'FAIL'); assert.equal(report.failed, 1); assert.equal(report.passed, 1);
+  assert.equal(report.models.find(r => r.id === 'new-model').error_kind, 'CONTENT_HASH_MISMATCH');
+  assert.equal(report.marker_readiness.status, 'READY');
+  assert.equal(trace.filter(p => p === 'release-build.json').length, 2);
+  assert.deepEqual(delays, [5000]);
+});
+test('after exact marker, bad catalog still fails with observed readiness and no marker retry', async () => {
+  const {options, trace, delays} = waitingFixture({markerResponses: [expectedSha], fault: {path: 'assets/manifest.json', body: JSON.stringify({assets: []})}});
+  await assert.rejects(checkDelivery(options), error => {
+    assert.match(error.message, /Live catalog differs from pinned commit/);
+    assert.equal(error.marker_readiness.status, 'READY');
+    return true;
+  });
+  assert.equal(trace.filter(p => p === 'release-build.json').length, 1);
+  assert.deepEqual(delays, []); assert(!trace.some(p => p.endsWith('.glb')));
+});
+
+test('production marker uses the remaining deadline as its per-request abort budget, without nested retries', async t => {
+  const timeouts = [];
+  t.mock.method(AbortSignal, 'timeout', ms => {
+    timeouts.push(ms);
+    return new AbortController().signal;
+  });
+  const {options, trace, delays} = waitingFixture({markerWaitMs: 15000, markerResponses: [
+    ({advance}) => { advance(8000); throw new TypeError('network timeout'); },
+    ({advance}) => { advance(2001); return Response.json({source_commit: expectedSha, models: 3}); },
+  ]});
+  await assert.rejects(checkDelivery(options), error => {
+    assert.equal(error.delivery_error_kind, 'DEPLOYMENT_PROPAGATION_TIMEOUT');
+    assert.deepEqual(error.marker_readiness.observations.map(x => x.result), ['TRANSIENT', 'CURRENT_LATE']);
+    return true;
+  });
+  assert.deepEqual(timeouts, [10000, 2000]);
+  assert.deepEqual(trace, ['release-build.json', 'release-build.json']);
+  assert.deepEqual(delays, [5000]);
+});
