@@ -2,6 +2,7 @@ import { CARD_RENDER_PRESET, cameraDirection } from './render-preset.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { meshoptDecoder } from './meshopt-decoder.js';
 
 // Encoded bytes and decoded CPU/GPU resources have independent, bounded LRUs.
 // Decoded sizes are estimates: unique geometry/animation buffers and texture
@@ -314,7 +315,7 @@ export class ModelStage {
           this._diagnostics.activeParses++;
           this._diagnostics.peakParses = Math.max(this._diagnostics.peakParses, this._diagnostics.activeParses);
           let gltf;
-          try { gltf = await new GLTFLoader().parseAsync(bytes, new URL('.', absoluteURL).href); }
+          try { gltf = await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes, new URL('.', absoluteURL).href); }
           catch (error) {
             // A successful HTTP response can still contain a transient error
             // page or corrupt bytes. An explicit retry must get fresh bytes.

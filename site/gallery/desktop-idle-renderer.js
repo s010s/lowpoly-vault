@@ -2,6 +2,7 @@
 // historical poster recipes. Keep those entry points usable for reproduction.
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {meshoptDecoder} from '../meshopt-decoder.js';
 import {assetURL} from './urls.js';
 import {DetailRenderer} from './detail-renderer.js';
 import {previewTurnAngle} from './hover-turntable.js';
@@ -62,7 +63,7 @@ export class DesktopIdleRenderer extends DetailRenderer {
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
   // Reject before GLTF parsing, caching, model attachment, or first-frame ready.
   if(sha256!==expected)throw failure('MODEL_VERSION_MISMATCH','Received model bytes do not match the selected version');
-  const gltf=await new GLTFLoader().parseAsync(bytes,new URL('.',new URL(assetURL(asset.glb))).href);
+  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',new URL(assetURL(asset.glb))).href);
   if(signal?.aborted){this.disposeRoot(gltf.scene);throw new DOMException('Cancelled','AbortError');}
   const {box,idle,skinned}=inspectClips(gltf),size=box.getSize(new THREE.Vector3());
   const buffers=new Set(),textures=new Set();for(const track of idle?.tracks||[]){buffers.add(track.times.buffer);buffers.add(track.values.buffer);}gltf.scene.traverse(o=>{if(o.geometry){for(const a of [...Object.values(o.geometry.attributes),...Object.values(o.geometry.morphAttributes).flat(),o.geometry.index])if(a?.array?.buffer)buffers.add(a.array.buffer);}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)textures.add(v);});const estimatedBytes=[...buffers].reduce((n,b)=>n+b.byteLength,0)+[...textures].reduce((n,t)=>n+Math.ceil((t.image?.width||0)*(t.image?.height||0)*4*4/3),0);
