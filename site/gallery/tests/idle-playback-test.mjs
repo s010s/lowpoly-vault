@@ -116,7 +116,9 @@ test('the renderer pauses offscreen, resumes without skipping and releases the l
   const p = Object.create(DesktopIdleRenderer.prototype);
   const view = () => ({scene:new T.Scene(), camera:new T.PerspectiveCamera(38,1,.01,100), target:new T.Vector3(),
     floor:new T.Mesh(), grid:new T.Mesh(), contact:new T.Mesh(), key:{shadow:{}}});
-  Object.assign(p, {playIdle:true, phone:{matches:false}, detail:view(), stats:{detailStatus:'rendering'},
+  Object.assign(p, {playIdle:true, phone:{matches:false}, detail:view(), cache:new Map(),
+    retiredEntries:new Set(), pending:new Map(),
+    stats:{detailStatus:'rendering',cacheEntries:0,estimatedCacheBytes:0,cacheByteLimit:48*1024*1024},
     token:0, hoverToken:0, controls:{}, draw(){}});
   const cached = entry(specimen()), asset = {id:'animated-fixture'};
   p.attach(p.detail, asset, cached);
@@ -146,6 +148,9 @@ test('the renderer pauses offscreen, resumes without skipping and releases the l
     close(vertex(p.detail.model, 2), pose);
   }
   p.suspend(); tick(20000);
+  assert.equal(p.stats.detailStatus, 'suspended');
+  assert.equal(p.stats.cacheEntries, 0);
+  assert.equal(p.stats.estimatedCacheBytes, 0);
   assert.equal(p.detail.model, null);
   assert.equal(frames.size, 0);
   close(vertex(cached.root, 2), [1,1,0]);
