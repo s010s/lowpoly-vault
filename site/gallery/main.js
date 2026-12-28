@@ -1,3 +1,4 @@
+import {clearDetailFailure,recordDetailFailure} from './detail-failure-diagnostic.js';
 import {museumEditionHref} from '../museum-edition-links.js';
 import {downloadModelZip} from '../client-zip.js';
 import {createDetailHeadingLayout} from './detail-heading-policy.js';
@@ -177,7 +178,7 @@ matchMedia('(max-width:760px)').addEventListener('change',()=>{
   }else{
    mobile3DActive=false;
    $('#detail').style.touchAction='pan-y';
-   if(stage.dataset.state==='ready'||stage.dataset.state==='loading'){clearTimeout(selectionLoadingTimer);renderer?.suspend();stage.dataset.state='static';currentReady=false;}
+   if(stage.dataset.state==='ready'||stage.dataset.state==='loading'){clearTimeout(selectionLoadingTimer);renderer?.suspend();clearDetailFailure(stage);stage.dataset.state='static';currentReady=false;}
   }
   syncMobileChrome();
  }
@@ -559,7 +560,7 @@ function renderSummary({animate=false}={}){
  syncMobileChrome();
 }
 function showEmptyWorkspace(){
- ++selectionVersion;cancelSelectedPoster?.();cancelPosterWarmup();clearTimeout(selectionLoadingTimer);
+ clearDetailFailure(stage);++selectionVersion;cancelSelectedPoster?.();cancelPosterWarmup();clearTimeout(selectionLoadingTimer);
  clearWorkspaceOrbiting();
  cameraStepper.cancel();
  cancelGalleryZip();integrityBlocked=false;
@@ -808,7 +809,7 @@ function showUnavailablePilotSelection(id,{push,openMobile,center,syncHistory}){
  cancelSelectedPoster?.();cancelPosterWarmup();ui.resetCopy();closeInfo();closeMore();
  hover.clear();settler.stop();phoneContinuity.stop();wheelContinuity.stop();
  state.selected=id;state.keyboard=id;currentReady=false;compareLoadKind=null;compareError=false;mobile3DActive=false;
- integrityBlocked=true;stage.dataset.modelId=id;stage.dataset.state='version-error';
+ clearDetailFailure(stage);integrityBlocked=true;stage.dataset.modelId=id;stage.dataset.state='version-error';
  renderer?.suspend();stagePoster.clear();
  const prior=$('#detail-poster'),image=document.createElement('img');
  image.id='detail-poster';image.alt='';image.dataset.modelId=id;image.dataset.state='error';image.dataset.source='unavailable';image.style.visibility='hidden';
@@ -829,6 +830,7 @@ function showUnavailablePilotSelection(id,{push,openMobile,center,syncHistory}){
 }
 async function choose(id,{push=true,openMobile=true,activateMobile=false,center=false,syncHistory=true,phoneSource=null,keepMissingBanner=false,direction=0}={}){
  const asset=sample.find(a=>a.id===id);if(!asset)return;
+ clearDetailFailure(stage);
  const guardedOwner=bindPendingOwnerGuard(document.documentElement,id);
  if(typeof clearWorkspaceOrbiting==='function')clearWorkspaceOrbiting();
  if(typeof cameraStepper!=='undefined')cameraStepper.cancel();
@@ -888,7 +890,7 @@ async function choose(id,{push=true,openMobile=true,activateMobile=false,center=
   title.focus({preventScroll:true});
  }
  if(isPhone&&!activateMobile){
-  renderer?.suspend();stage.dataset.state='static';syncMobileChrome();
+  renderer?.suspend();clearDetailFailure(stage);stage.dataset.state='static';syncMobileChrome();
   mobileIntent.bind({id,sha:asset.sha256?.glb||'',src:new URL(poster(asset),location.href).href,version,image:selectedPoster.image},selectedPoster.ready);
   return;
  }
@@ -898,13 +900,16 @@ async function choose(id,{push=true,openMobile=true,activateMobile=false,center=
    setStageNotice(waitingPoster?'preparing':'loading3d');
   }
  },selectedPoster.instant?850:480);
+ let failurePhase='unknown',selectedRenderer=null,selectedRenderToken=null;
  try{
   if(!renderer){
+   failurePhase='module-import-rejected';
    const {DesktopIdleRenderer:DetailRenderer}=await import('./desktop-idle-renderer.js');
    if(version!==selectionVersion||stage.dataset.state!=='loading')return;
-   initializeRenderer(DetailRenderer);
+   failurePhase='renderer-init-threw';initializeRenderer(DetailRenderer);
   }
-  const ready=await renderer.select(asset,{
+  failurePhase='select-rejected';selectedRenderer=renderer;
+  const pendingSelection=renderer.select(asset,{
    presentationReady:selectedPoster.ready,
    beforeFirstFrame:()=>{
     if(selectedPoster.image?.dataset?.state==='error')stagePoster.clear();
@@ -923,10 +928,12 @@ async function choose(id,{push=true,openMobile=true,activateMobile=false,center=
     retireMatchingDetailRaster({image:selectedPoster.image,currentImage:$('#detail-poster'),selectionVersion,expectedVersion:version,ownerId:id,selectedId:state.selected,stageId:stage.dataset.modelId,drawId:drawn?.id,drawToken:drawn?.token,currentRenderToken:renderer?.token,clearBridge:()=>stagePoster.clear()});
    },
   });
-  if(version!==selectionVersion||!ready)return;currentReady=true;hover.refresh();$('#detail').dataset.state='ready';$('#detail-poster').classList.add('ready');setStageNotice(null);syncMobileChrome();if(typeof schedulePosterWarmup==='function')schedulePosterWarmup(60);
- }catch(error){showError(version,id,error);}finally{clearTimeout(loadingTimer);if(selectionLoadingTimer===loadingTimer)selectionLoadingTimer=0;}
+  selectedRenderToken=renderer.token;const ready=await pendingSelection;
+  failurePhase='unknown';
+  if(version!==selectionVersion||!ready)return;clearDetailFailure(stage);currentReady=true;hover.refresh();$('#detail').dataset.state='ready';$('#detail-poster').classList.add('ready');setStageNotice(null);syncMobileChrome();if(typeof schedulePosterWarmup==='function')schedulePosterWarmup(60);
+ }catch(error){showError(version,id,error,{fallback:failurePhase,current:selectedRenderer===null||(selectedRenderToken!==null&&renderer===selectedRenderer&&renderer.token===selectedRenderToken)});}finally{clearTimeout(loadingTimer);if(selectionLoadingTimer===loadingTimer)selectionLoadingTimer=0;}
 }
-function showError(version=selectionVersion,id=state.selected,error){
+function showError(version=selectionVersion,id=state.selected,error,diagnostic={}){
  if(version!==selectionVersion||id!==state.selected||pairedFailureVersion===version)return;
  if(typeof clearWorkspaceOrbiting==='function')clearWorkspaceOrbiting();
  if(typeof cameraStepper!=='undefined')cameraStepper.cancel();
@@ -934,6 +941,8 @@ function showError(version=selectionVersion,id=state.selected,error){
  clearTimeout(selectionLoadingTimer);selectionLoadingTimer=0;cancelSelectedPoster?.();currentReady=false;hover.pause();
  const image=$('#detail-poster'),integrityFailure=['MODEL_VERSION_MISMATCH','MODEL_IDENTITY_MISSING','MODEL_INTEGRITY_UNAVAILABLE'].includes(error?.code);
  $('#detail').dataset.state=integrityFailure?'version-error':'fallback';image.classList.remove('ready');
+ if(integrityFailure)clearDetailFailure(stage);
+ else recordDetailFailure(stage,error,{version,selectionVersion,ownerId:id,selectedId:state.selected,ordinary:true,current:diagnostic.current===true,fallback:diagnostic.fallback});
  const asset=sample.find(a=>a.id===id);
  if(!integrityFailure&&image.dataset.agxCaptureKey&&asset?.agxDetailDisplay){
   // The AgX image cannot be the static fallback for a failed live pair.
@@ -1004,7 +1013,7 @@ function returnToCollection(){
  const frame=mobile()?capturePhoneDetail(state.selected):null;
  saveCurrentHistory();state.view='collection';state.detailDepth=0;state.mobileOpen=false;mobile3DActive=false;
  syncMobileView();
- ++selectionVersion;cancelSelectedPoster?.();clearTimeout(selectionLoadingTimer);renderer?.suspend();currentReady=false;$('#detail').dataset.state='static';$('#detail-poster').classList.remove('ready');
+ ++selectionVersion;cancelSelectedPoster?.();clearTimeout(selectionLoadingTimer);renderer?.suspend();clearDetailFailure(stage);currentReady=false;$('#detail').dataset.state='static';$('#detail-poster').classList.remove('ready');
  phoneContinuity.stop();stagePoster.clear();if(frame)finishPhoneReturn(frame);else wheel.focus({preventScroll:true});pushHistory();
 }
 window.addEventListener('popstate',async event=>{
@@ -1457,7 +1466,7 @@ function initializeRenderer(DetailRenderer){
    orbitWheelTimer=setTimeout(()=>{orbitWheelTimer=0;if(!orbitDragging)setWorkspaceOrbiting(false);},420);
   }
  };
- renderer.onError=(error,context)=>{if(!context||context.assetId===state.selected)showError(selectionVersion,state.selected,error);};
+ renderer.onError=(error,context)=>{if(!context||context.assetId===state.selected)showError(selectionVersion,state.selected,error,{current:Boolean(context&&context.token===renderer.token),fallback:'select-rejected'});};
  renderer.onRestore=()=>choose(state.selected,{push:false,preserve:false,activateMobile:mobile()});
 }
 window.__preview={state,models:sample,choose,settler,get renderer(){return renderer;},get detailPosterCacheStats(){const entries=[...detailPosterCache].map(([id,e])=>({id,ready:e.ready,width:e.image.naturalWidth,height:e.image.naturalHeight,src:e.image.currentSrc||e.image.src}));return {size:entries.length,limit:DETAIL_POSTER_CACHE_LIMIT,entries,estimatedDecodedRGBABytes:entries.filter(e=>e.ready).reduce((n,e)=>n+e.width*e.height*4,0)};},get thumbnailStats(){return thumbnails.stats;},renderWheel,returnToCollection,async generatePosters(){const output={};for(const asset of sample)output[asset.id]=await renderer.poster(asset);return output;},async generateWheelPosters(){const images={},specs={};for(const asset of sample){images[asset.id+'-wheel']=await renderer.poster(asset,{wheel:true});specs[asset.id]=renderer.lastPosterSpec;}return {images,specs};}};

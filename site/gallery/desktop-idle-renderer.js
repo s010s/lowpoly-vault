@@ -1,6 +1,7 @@
 // Live desktop presentation. The original renderers also define immutable
 // historical poster recipes. Keep those entry points usable for reproduction.
 import * as THREE from 'three';
+import {tagDetailFailure} from './detail-failure-diagnostic.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {meshoptDecoder} from '../meshopt-decoder.js';
 import {assetURL} from './urls.js';
@@ -54,14 +55,18 @@ export class DesktopIdleRenderer extends DetailRenderer {
   }
   if(!globalThis.crypto?.subtle)throw identityFailure('MODEL_INTEGRITY_UNAVAILABLE','This browser cannot verify the model version');
   this.stats.requests++;
-  const response=await fetch(sourceURL,{signal,priority});if(!response.ok)throw new Error('GLB '+response.status);
-  const bytes=await response.arrayBuffer();
-  const transportSha=await verifyRenderBytes(bytes,identity,signal);
-  const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',sourceURL).href);
+  let failurePhase='fetch-rejected';
+  try{
+  const response=await fetch(sourceURL,{signal,priority});if(!response.ok)throw tagDetailFailure(new Error('GLB '+response.status),'http-non-ok');
+  failurePhase='response-body-rejected';const bytes=await response.arrayBuffer();
+  failurePhase='resource-rejected';const transportSha=await verifyRenderBytes(bytes,identity,signal);
+  failurePhase='gltf-parse-rejected';const gltf=await new GLTFLoader().setMeshoptDecoder(meshoptDecoder).parseAsync(bytes,new URL('.',sourceURL).href);
+  failurePhase='resource-preparation-threw';
   if(signal?.aborted){this.disposeRoot(gltf.scene);throw new DOMException('Cancelled','AbortError');}
   const {box,idle,skinned}=inspectClips(gltf),size=box.getSize(new THREE.Vector3());
   const buffers=new Set(),textures=new Set();for(const track of idle?.tracks||[]){buffers.add(track.times.buffer);buffers.add(track.values.buffer);}gltf.scene.traverse(o=>{if(o.geometry){for(const a of [...Object.values(o.geometry.attributes),...Object.values(o.geometry.morphAttributes).flat(),o.geometry.index])if(a?.array?.buffer)buffers.add(a.array.buffer);}for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)for(const v of Object.values(m))if(v?.isTexture)textures.add(v);});const estimatedBytes=[...buffers].reduce((n,b)=>n+b.byteLength,0)+[...textures].reduce((n,t)=>n+Math.ceil((t.image?.width||0)*(t.image?.height||0)*4*4/3),0);
   const entry={root:gltf.scene,idle,skinned,box,size,sha256:semanticSha,webSha256:transportSha,identityKey:key,assetId:asset.id,sourceURL,bytes:bytes.byteLength,estimatedBytes};const existing=this.cache.get(key);if(existing){this.retiredEntries.add(entry);this.releaseRetiredEntries();return existing;}this.cache.set(key,entry);this.stats.cacheEntries=this.cache.size;this.trim(key);return entry;
+  }catch(error){throw tagDetailFailure(error,failurePhase);}
  }
 
  attach(view,asset,entry){
