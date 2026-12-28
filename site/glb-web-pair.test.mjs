@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {verifyGlbWebPair} from './glb-web-pair.mjs';
 import {fixture,pack} from './glb-web-pair-fixture.mjs';
+import {verifyExplicitGlbPair} from './glb-profile-dispatch.mjs';
+import {SPARSE_MORPH_V1_PROFILE,SPARSE_MORPH_V1_PINS} from './glb-roles.mjs';
 const EXT='EXT_meshopt_compression';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const sourceIndexBytes=6;
@@ -59,4 +61,18 @@ test('reject physical alias, repeated source/virtual view and excess zero paddin
  await reject(f=>{f.web.bin=Buffer.concat([f.web.bin,Buffer.alloc(4096)]);f.web.json.buffers[0].byteLength=f.web.bin.length;},/noncompact/);
  await reject(f=>{f.raw.json.bufferViews.push(structuredClone(f.raw.json.bufferViews[0]));f.web.json.bufferViews.push(structuredClone(f.web.json.bufferViews[0]));},/overlapping/);
  await reject(f=>{const orig=f.raw.json.bufferViews[0],off=f.raw.bin.length;const data=f.raw.bin.subarray(orig.byteOffset,orig.byteOffset+orig.byteLength);f.raw.bin=Buffer.concat([f.raw.bin,data]);f.raw.json.buffers[0].byteLength=f.raw.bin.length;f.web.json.buffers[1].byteLength=f.raw.bin.length;f.raw.json.bufferViews.push({...orig,byteOffset:off});const alias=structuredClone(f.web.json.bufferViews[0]);alias.byteOffset=off;f.web.json.bufferViews.push(alias);},/overlapping/);
+});
+
+
+test('explicit dispatch does not broaden V0, auto-detect extras, or fall back after profile failure',async()=>{
+ const f=fixture(),raw=pack(f.raw),web=pack(f.web),a={id:'synthetic',glb:'assets/synthetic/model.glb',glb_bytes:raw.length,web_glb:'assets/synthetic/web.glb',web_glb_bytes:web.length,web_glb_source_sha256:sha(raw),sha256:{glb:sha(raw),web_glb:sha(web)}};
+ assert((await verifyExplicitGlbPair(a,raw,web)).proof.ok);
+ await assert.rejects(()=>verifyExplicitGlbPair({...a,web_glb_profile:'unknown'},raw,web),/unknown or invalid explicit profile/);
+ await assert.rejects(()=>verifyExplicitGlbPair({...a,web_glb_profile:SPARSE_MORPH_V1_PROFILE},raw,web),/approved asset/);
+ const p=SPARSE_MORPH_V1_PINS,exact={id:p.id,glb:'assets/sacabambaspis/model.glb',glb_bytes:p.rawBytes,web_glb:'assets/sacabambaspis/web.glb',web_glb_bytes:p.webBytes,web_glb_source_sha256:p.rawSha256,sha256:{glb:p.rawSha256,web_glb:p.webSha256},web_glb_profile:SPARSE_MORPH_V1_PROFILE};
+ await assert.rejects(()=>verifyExplicitGlbPair(exact,raw,web),/approved raw byte length/);
+ const missing={...exact};delete missing.web_glb_profile;
+ await assert.rejects(()=>verifyExplicitGlbPair(missing,raw,web),/requires explicit profile/);
+ // Fixed accepted bytes cannot be replaced by plausible data with a new metadata pin.
+ await assert.rejects(()=>verifyExplicitGlbPair({...exact,sha256:{...exact.sha256,web_glb:sha(web)}},raw,web),/approved asset/);
 });

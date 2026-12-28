@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {renderIdentity,verifyRenderBytes} from './glb-render-identity.mjs';
+import {SPARSE_MORPH_V1_PROFILE,SPARSE_MORPH_V1_PINS} from './glb-roles.mjs';
 globalThis.document={baseURI:'https://example.test/vault/'};
 const b=new Uint8Array([1,2,3,4]), c=new Uint8Array([4,3,2,1]);
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -44,4 +45,16 @@ test('shared card clears stale live content on missing raw role instead of early
  globalThis.document.hidden=false;
  assert.equal(ctrl.activate(card,{...asset,glb:undefined}),false);
  assert.equal(stopped,1);assert.equal(card.dataset.previewState,'error');assert.match(status.textContent,/could not be verified/);
+});
+
+
+test('new profile preserves exact raw/web identities and fails closed if projection drops the profile',()=>{
+ const p=SPARSE_MORPH_V1_PINS,a={id:p.id,glb:'assets/sacabambaspis/model.glb',glb_bytes:p.rawBytes,sha256:{glb:p.rawSha256,web_glb:p.webSha256},web_glb:'assets/sacabambaspis/web.glb',web_glb_bytes:p.webBytes,web_glb_source_sha256:p.rawSha256,web_glb_profile:SPARSE_MORPH_V1_PROFILE};
+ const w=renderIdentity(a,url),r=renderIdentity(a,url,'raw');
+ assert.equal(w.expectedSha,p.webSha256);assert.equal(w.expectedBytes,p.webBytes);assert.equal(w.semanticSha,p.rawSha256);
+ assert.equal(r.expectedSha,p.rawSha256);assert.equal(r.expectedBytes,p.rawBytes);assert.notEqual(r.key,w.key);
+ assert.equal(JSON.parse(w.key).at(-1),SPARSE_MORPH_V1_PROFILE);
+ const missing={...a};delete missing.web_glb_profile;
+ assert.throws(()=>renderIdentity(missing,url),{code:'MODEL_IDENTITY_MISSING'});
+ assert.throws(()=>renderIdentity({...a,web_glb_profile:'unknown'},url),{code:'MODEL_IDENTITY_MISSING'});
 });

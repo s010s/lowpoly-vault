@@ -227,3 +227,16 @@ test('CLI supports --files, --id, --max-bytes, --json and returns proper exit co
  assert.equal(tinyCap.status,1);
  assert.equal(JSON.parse(tinyCap.stdout).failures[0].violations[0].code,'size_exceeded');
 });
+
+
+test('reserved sparse transport reconstruction metadata cannot be raw even if rehashed or unrelated ID',async()=>{
+ const mats=[{name:'matte',pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:0.9}}];
+ for(const id of ['sacabambaspis','other-specimen','pyrite-cube-cluster']){
+  for(const value of [{formatVersion:1},null,false]){
+   const b=makeSyntheticGlb(mats,{extraDoc:{extras:{LPV_RAW_RECONSTRUCTION_RFC:value}}});
+   const r=inspectGlbBuffer(b,{id,verifiedSparseWeb:true});
+   assert.equal(r.ok,false);assert(r.violations.some(v=>v.code==='reserved_sparse_transport_raw_role'));
+  }
+  assert.equal(inspectGlbBuffer(makeSyntheticGlb(mats,{extraDoc:{extras:{other:{LPV_RAW_RECONSTRUCTION_RFC:true},benign:'unrelated'}}}),{id}).ok,true);
+ }
+});

@@ -33,7 +33,7 @@ export function createGalleryCatalog(manifest,resources, {index=createCatalog(ma
  const assets=prepared.map(asset=>{
   const roles=resolveGlbRoles(asset);
   return {...Object.fromEntries(DISPLAY_FIELDS.filter(key=>asset[key]!==undefined).map(key=>[key,asset[key]])),
-    ...(roles.split?{web_glb:roles.web.path,web_glb_bytes:roles.web.bytes,web_glb_source_sha256:roles.raw.sha256,credits_bytes:asset.credits_bytes}:{}),
+    ...(roles.split?{web_glb:roles.web.path,web_glb_bytes:roles.web.bytes,web_glb_source_sha256:roles.raw.sha256,...(roles.profile?{web_glb_profile:roles.profile}:{}),credits_bytes:asset.credits_bytes}:{}),
     sha256:{glb:asset.sha256?.glb,...(roles.split?{web_glb:roles.web.sha256,blend:asset.sha256?.blend,credits:asset.sha256?.credits}:{})}};
  });
  const result={version:1,kind:'gallery-display-v1',total:assets.length,review_only:manifest.review_only===true,assets,worlds:index.worlds,packs:index.packs};
