@@ -2,6 +2,7 @@
 import { categoryLabel, isZh } from '../shared-ui.js';
 
 const names = {
+  "gogonasus": ["Gogonasus skull reconstruction","戈戈鱼（头骨化石复原）"],
   "pseudofrenelopsis": ["Pseudofrenelopsis jointed conifer shoots","Pseudofrenelopsis 拟节柏枝"],
   "astylospongia": ["Astylospongia globular funnel sponge","Astylospongia 球体漏口海绵"],
   "agathis": ["Agathis zamunerae (a fossil kauri)","贝壳杉属化石种（Agathis zamunerae）"],
