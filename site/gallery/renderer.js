@@ -442,7 +442,7 @@ export class PreviewRenderer {
  }
  animateReference(enter){
   if(!this.companion)return;if(this.referenceFrame)cancelAnimationFrame(this.referenceFrame);
-  const c=this.companion,from={...c.state},fresh=enter&&from.opacity===0&&from.glow===0,motionReduced=reduced();
+  const c=this.companion,referenceToken=this.referenceToken,from={...c.state},fresh=enter&&from.opacity===0&&from.glow===0,motionReduced=reduced();
   const a={enter,from,fresh,reduced:motionReduced,start:performance.now(),duration:motionReduced?180:enter?(fresh?DURATION*1000:700):1100};this.referenceAnimation=a;
   const tick=time=>{
    // A canceled callback may already have left the RAF queue. It owns only the
@@ -466,13 +466,13 @@ export class PreviewRenderer {
    }
    c.apply(state);this.draw();
    if(this.referenceAnimation!==a||this.companion!==c)return;
-   if(t<1)this.referenceFrame=requestAnimationFrame(tick);else{this.referenceAnimation=null;this.referenceFrame=0;this.stats.referenceState=this.comparison?'ready':'hidden';}
+   if(t<1)this.referenceFrame=requestAnimationFrame(tick);else{this.referenceAnimation=null;this.referenceFrame=0;this.stats.referenceState=this.comparison?'ready':'hidden';if(!this.comparison)this.onReferenceFullyHidden?.(c,referenceToken,{redraw:true});}
   };
   this.referenceFrame=requestAnimationFrame(tick);
  }
  finishReference(){
   if(this.referenceFrame)cancelAnimationFrame(this.referenceFrame);this.referenceFrame=0;this.referenceAnimation=null;
-  if(this.companion)this.companion.apply(this.comparison?this.companion.settled():this.companion.absent());
+  if(this.companion){const c=this.companion,token=this.referenceToken;c.apply(this.comparison?c.settled():c.absent());if(!this.comparison)this.onReferenceFullyHidden?.(c,token,{redraw:false});}
  }
  cancelCamera(all=false){
   if(all){this.viewMotion?.cancelAll();return;}

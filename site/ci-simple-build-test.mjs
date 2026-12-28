@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtemp,mkdir,writeFile,readFile,rm,symlink,copyFile,stat} from 'node:fs/promises';
+import {mkdtemp,mkdir,writeFile,readFile,rm,symlink,copyFile,stat,cp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {resolve,join,dirname} from 'node:path';
-import {buildSimple,copyPublicMember} from './ci-build-simple.mjs';
+import {resolve,join,dirname,relative} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {releaseCatalogPath} from './release-catalog-path.js';
 import {testsFor} from './ci-code-tests.mjs';
 function makeSyntheticGlb(materials){
@@ -41,6 +41,20 @@ try{
  await put('vite.config.js',`export default {publicDir:'site/public'};`);
  for(const path of ['LICENSE','THIRD_PARTY_NOTICES.md','LICENSES/CC-BY-4.0.txt','LICENSES/MIT.txt'])await put(path,'Fixture license');
  await symlink(resolve('node_modules'),join(root,'node_modules'),'dir');
+ // This is a synthetic one-model build fixture, not the actual publication
+ // checkout. The real production two-ID descriptor must never be imported
+ // into the synthetic root (or reset in the caller's checkout). Isolate just
+ // the exact site code graph; exclude the entire public asset collection.
+ const sourceCode=join(source,'site'),fixtureCode=join(root,'fixture-modules','site');
+ await cp(sourceCode,fixtureCode,{recursive:true,filter:file=>{const rel=relative(sourceCode,file);return rel!=='public'&&!rel.startsWith('public/');}});
+ // Native SSR reads this small registry module-relatively, just as the old
+ // imported production code did. Preserve its precise data without copying
+ // the public image/GLB collection.
+ await mkdir(join(fixtureCode,'public/gallery'),{recursive:true});
+ await copyFile(join(sourceCode,'public/gallery/resources.json'),join(fixtureCode,'public/gallery/resources.json'));
+ await writeFile(join(fixtureCode,'gallery/production-agx-capture-record.mjs'),'/** Synthetic fixture only. */\nexport default null;\n');
+ const {buildSimple,copyPublicMember}=await import(pathToFileURL(join(fixtureCode,'ci-build-simple.mjs')).href);
+
  await assert.rejects(copyPublicMember(root,join(root,'out'),'../escape'));
  await put('empty','');await assert.rejects(copyPublicMember(root,join(root,'out'),'empty'));
  assert.deepEqual(testsFor(['assets/new/model.glb','site/public/gallery/new.png']),[]);

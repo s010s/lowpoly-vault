@@ -2,9 +2,17 @@
  * production registry here: the next independently rebound capture must supply
  * a generated registry. Existing raw/web policy is imported, not replaced. */
 import {resolveGlbRoles} from '../glb-roles.mjs';
+import CAPTURE_RECORD from './production-agx-capture-record.mjs';
 export const PILOT_IDS=Object.freeze(['messelornis','crevasse-splay']);
 export const PILOT_PROFILE='agx-detail-pilot-v1';
-export const COMPILED_PILOT_REGISTRY=null; // fail closed until exact latest source/profile approval and generation
+// The immutable descriptor hash is build verified. The actual release token is
+// provided by normal CI at compile time, never embedded in the Git candidate.
+export function registryForRelease(token,{allowPrivatePending=false}={}){
+ if(!CAPTURE_RECORD||!fullRelease(token)||(CAPTURE_RECORD.private_pending_rebind===true&&!allowPrivatePending))return null;
+ const r={version:CAPTURE_RECORD.version,profile:CAPTURE_RECORD.profile,source_commit:token,private_pending_rebind:CAPTURE_RECORD.private_pending_rebind===true,source_closure_key:CAPTURE_RECORD.source_closure_key,registry_sha256:CAPTURE_RECORD.registry_sha256,entries:CAPTURE_RECORD.entries};
+ return validRegistry(r,token)?Object.freeze(r):null;
+}
+const compiledStamp=import.meta.env?.VITE_RELEASE_CATALOG_TOKEN;
 const HEX40=/^[a-f0-9]{40}$/,HEX64=/^[a-f0-9]{64}$/;
 const PORTABLE=/^https?:$/;const HOST='https://leon-made-this.work';
 export const PILOT_STATIC_PINS=Object.freeze({
@@ -46,8 +54,13 @@ export function pilotBindingField(record,registry){return {version:1,profile:PIL
 const pathSafe=p=>typeof p==='string'&&!/[\\\u0000-\u001f?#%:]/.test(p)&&!p.startsWith('/')&&p.split('/').every(k=>k&&k!=='.'&&k!=='..');
 function validPin(pin,prefix){return pin&&pathSafe(pin.path)&&pin.path.startsWith(prefix)&&positive(pin.bytes)&&HEX64.test(pin.sha256||'');}
 const sameCamera=(a,b)=>a&&b&&a.azimuth===b.azimuth&&a.elevation===b.elevation&&a.zoom===b.zoom&&a.aspect===b.aspect&&Array.isArray(a.offset)&&Array.isArray(b.offset)&&a.offset.length===2&&b.offset.length===2&&a.offset.every((x,i)=>x===b.offset[i]);
-function validRegistry(registry,token){if(!registry||registry.version!==1||registry.profile!==PILOT_PROFILE||registry.source_commit!==token||!HEX64.test(registry.registry_sha256||'')||!HEX64.test(registry.source_closure_key||'')||!registry.entries||Object.keys(registry.entries).length!==2)return false;return PILOT_IDS.every(id=>{const r=registry.entries[id];return r?.id===id&&HEX64.test(r.key||'')&&typeof r.revision==='string'&&validPin(r.raw,'assets/')&&validPin(r.web,'assets/')&&validPin(r.oldD,'gallery/')&&validPin(r.oldW,'gallery/')&&HEX64.test(r.previewSha||'')&&typeof r.sourcePreviewPath==='string'&&validPin(r.display,'detail-live-agx-pilot-v1/')&&r.display.path===`detail-live-agx-pilot-v1/${id}-${r.display.sha256.slice(0,16)}.webp`&&r.display.width===1536&&r.display.height===1536&&r.display.fullDecodedRGBAExact===true&&r.raw.sha256===PILOT_STATIC_PINS[id].raw&&r.raw.path===PILOT_STATIC_PINS[id].rawPath&&r.raw.bytes===PILOT_STATIC_PINS[id].rawBytes&&r.web.path===PILOT_STATIC_PINS[id].webPath&&r.web.sha256===PILOT_STATIC_PINS[id].webSha&&r.web.bytes===PILOT_STATIC_PINS[id].webBytes&&!r.webProfile&&r.revision===PILOT_STATIC_PINS[id].revision&&r.oldD.path===PILOT_STATIC_PINS[id].oldD&&r.oldD.sha256===PILOT_STATIC_PINS[id].oldDSha&&r.oldD.bytes===PILOT_STATIC_PINS[id].oldDBytes&&r.oldW.path===PILOT_STATIC_PINS[id].oldW&&r.oldW.sha256===PILOT_STATIC_PINS[id].oldWSha&&r.oldW.bytes===PILOT_STATIC_PINS[id].oldWBytes&&r.sourcePreviewPath===PILOT_STATIC_PINS[id].sourcePreviewPath&&r.previewSha===PILOT_STATIC_PINS[id].previewSha&&r.display.sha256===PILOT_STATIC_PINS[id].displaySha&&r.display.bytes===PILOT_STATIC_PINS[id].displayBytes&&sameCamera(r.camera,{azimuth:42,elevation:23.3,zoom:1,aspect:1,offset:[0,0]});});}
+function validRegistry(registry,token){if(!registry||registry.version!==1||registry.profile!==PILOT_PROFILE||registry.source_commit!==token||!HEX64.test(registry.registry_sha256||'')||!HEX64.test(registry.source_closure_key||'')||!registry.entries||Object.keys(registry.entries).length!==2)return false;return PILOT_IDS.every(id=>{const r=registry.entries[id];return r?.id===id&&HEX64.test(r.key||'')&&typeof r.revision==='string'&&validPin(r.raw,'assets/')&&validPin(r.web,'assets/')&&validPin(r.oldD,'gallery/')&&validPin(r.oldW,'gallery/')&&HEX64.test(r.previewSha||'')&&typeof r.sourcePreviewPath==='string'&&validPin(r.display,'detail-live-agx-pilot-v1/')&&r.display.path===`detail-live-agx-pilot-v1/${id}-${r.display.sha256.slice(0,16)}.webp`&&r.display.width===1536&&r.display.height===1536&&r.display.fullDecodedRGBAExact===true&&r.raw.sha256===PILOT_STATIC_PINS[id].raw&&r.raw.path===PILOT_STATIC_PINS[id].rawPath&&r.raw.bytes===PILOT_STATIC_PINS[id].rawBytes&&r.web.path===PILOT_STATIC_PINS[id].webPath&&r.web.sha256===PILOT_STATIC_PINS[id].webSha&&r.web.bytes===PILOT_STATIC_PINS[id].webBytes&&!r.webProfile&&r.revision===PILOT_STATIC_PINS[id].revision&&r.oldD.path===PILOT_STATIC_PINS[id].oldD&&r.oldD.sha256===PILOT_STATIC_PINS[id].oldDSha&&r.oldD.bytes===PILOT_STATIC_PINS[id].oldDBytes&&r.oldW.path===PILOT_STATIC_PINS[id].oldW&&r.oldW.sha256===PILOT_STATIC_PINS[id].oldWSha&&r.oldW.bytes===PILOT_STATIC_PINS[id].oldWBytes&&r.sourcePreviewPath===PILOT_STATIC_PINS[id].sourcePreviewPath&&r.previewSha===PILOT_STATIC_PINS[id].previewSha&&sameCamera(r.camera,{azimuth:42,elevation:23.3,zoom:1,aspect:1,offset:[0,0]});});}
+export const COMPILED_PILOT_REGISTRY=registryForRelease(compiledStamp,{allowPrivatePending:import.meta.env?.VITE_PILOT_LOCAL_TEST==='true'});
 function validRow(asset,record,registry){try{const roles=resolveGlbRoles(asset);return asset.id===record.id&&roleEq(roles.raw,record.raw)&&roleEq(roles.web,record.web)&&(roles.profile||null)===(record.webProfile||null)&&asset.galleryPosters?.detail===record.oldD.path&&asset.galleryPosters?.wheel===record.oldW.path&&[record.sourcePreviewPath,record.oldD.path].includes(asset.preview)&&sameCamera(asset.wheelSpec,record.camera)&&!asset.detailPresentation&&!asset.liveDetailDisplay&&exact(asset.agxDetailDisplay,pilotBindingField(record,registry));}catch{return false;}}
+/** Used by exact build and selected current runtime; never trust an arbitrary
+ * delivered row alone. Future new-display bytes come from build-verified
+ * descriptor, not historical static display sample pins. */
+export function pilotBoundRecord(asset,registry=COMPILED_PILOT_REGISTRY){const r=registry?.entries?.[asset?.id];return isPilotId(asset?.id)&&r&&validRow(asset,r,registry)?r:null;}
 /** Authoritative release identity comes from the returned response CONTENT and
  * actual URL (not merely a versioned request name) + compiled token + SSR tag.
  * Treat malformed/missing registry as fail-closed OLD pair on trusted release;
@@ -60,9 +73,9 @@ export function verifyPilotHandshake({url,compiledRelease,headRelease,preloadPat
  // A production registry must be present in the confirmed current build; old
  // or tampered generated rows alone can NEVER make AgX available.
  if(!validRegistry(registry,token)||!exact(stamp.pilot,{profile:PILOT_PROFILE,registry_sha256:registry.registry_sha256,source_closure_key:registry.source_closure_key}))return result(true,[],'trusted-old-pair-registry-not-enabled');
- if(!isPilotGalleryRoute(url,{allowLoopback})||isPhone||wire)return result(true,[],'nonpilot-route-mobile-or-wire-old-pair');
+ if(!isPilotGalleryRoute(url,{allowLoopback})||(registry.private_pending_rebind===true&&!local(u))||isPhone||wire)return result(true,[],'nonpilot-route-mobile-or-wire-old-pair');
  const explicitIds=u.searchParams.getAll('model');
- if(explicitIds.length>1||(explicitIds.length===1&&!isPilotId(explicitIds[0])))return result(true,[],'ambiguous-or-nonpilot-url-old-pair');
+ if(explicitIds.length>1||(explicitIds.length===1&&!index.assets.some(row=>row.id===explicitIds[0])))return result(true,[],'ambiguous-or-unknown-url-old-pair');
  if(u.searchParams.has('private-detail-display')||u.searchParams.has('private-detail-lighting')||u.searchParams.has('private-capture-key'))return result(true,[],'private-query-never-activates-production');
  const eligible=PILOT_IDS.every(id=>index.assets.filter(a=>a.id===id).length===1&&validRow(index.assets.find(a=>a.id===id),registry.entries[id],registry));return result(true,eligible?PILOT_IDS:[] ,eligible?'exact-two-pilot-rows':'trusted-old-pair-stale-or-wrong-profile-row');
 }

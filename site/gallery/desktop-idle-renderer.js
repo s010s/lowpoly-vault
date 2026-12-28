@@ -8,6 +8,7 @@ import {renderIdentity,verifyRenderBytes,identityFailure} from '../glb-render-id
 import {DetailRenderer} from './detail-renderer.js';
 import {previewTurnAngle} from './hover-turntable.js';
 import {mountSpecimen,inspectClips,disposeSkeletons} from './idle-playback.js';
+import {resolveRightPilotAgx,drawWithPilotAgx,removeHiddenPairedReference} from './production-agx-detail-profile.mjs';
 
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Preserve the full antenna excursion in narrow desktop detail panels. The same
@@ -27,6 +28,7 @@ export class DesktopIdleRenderer extends DetailRenderer {
  constructor(host,onChange,options={}){
   super(host,onChange,options);
   this.playIdle=options.playIdle===true;
+  this.productionAgxHandoff=null;this.productionAgxLastDraw=null;this.productionAgxPaintCount=0;this.productionAgxLastDetailMode=4;
   this.phone=matchMedia('(max-width:760px)');
   this.lastPlaybackTick=null;
   this.autoTurn=options.autoTurn===true;this.turnPointers=new Set();this.turnAfter=0;
@@ -80,7 +82,7 @@ export class DesktopIdleRenderer extends DetailRenderer {
  }
  disposeRoot(root){disposeSkeletons(root);super.disposeRoot(root);}
  async select(asset,options){
-  this.turnPointers?.clear();
+  this.turnPointers?.clear();this.productionAgxHandoff=null;
   const painted=await super.select(asset,options);
   if(painted){this.turnAfter=performance.now()+turnDelay;this.lastPlaybackTick=null;}
   this.syncPlayback();return painted;
@@ -90,7 +92,7 @@ export class DesktopIdleRenderer extends DetailRenderer {
  zoom(factor){this.pauseTurn();return super.zoom(factor);}
  rotate(azimuth,elevation){this.pauseTurn();return super.rotate(azimuth,elevation);}
  reset(){this.pauseTurn();return super.reset();}
- suspend(){super.suspend();this.syncPlayback();}
+ suspend(){this.productionAgxHandoff=null;super.suspend();this.syncPlayback();}
  stopHover(){super.stopHover();this.syncPlayback();}
  draw(hoverOnly=false,animationFrame=false){
   super.draw(hoverOnly,animationFrame);if(!this.phone)return;
@@ -156,6 +158,18 @@ export class DesktopIdleRenderer extends DetailRenderer {
     h.model.rotation.y=angle;h.effect?.rotate(angle);this.stats.hoverAngle=angle;
    }
    this.draw(!state.detail,true);this.syncPlayback();
+  });
+ }
+ onReferenceFullyHidden(companion,token,{redraw=false}={}){return removeHiddenPairedReference(this,companion,token,{redraw});}
+ setProductionAgxHandoff(request){
+  if(request&&!resolveRightPilotAgx(this,this.detail,request))return false;
+  this.productionAgxHandoff=request;return true;
+ }
+ renderScenePasses(view){
+  const profile=resolveRightPilotAgx(this,view,this.productionAgxHandoff);
+  if(view===this.detail){this.productionAgxLastDraw=null;this.productionAgxLastDetailMode=profile?6:4;}
+  return drawWithPilotAgx(this.renderer,profile,()=>super.renderScenePasses(view),receipt=>{
+   this.productionAgxPaintCount++;this.productionAgxLastDraw={...receipt,paintCount:this.productionAgxPaintCount,token:this.token};
   });
  }
  resizeCamera(view,width,height){
