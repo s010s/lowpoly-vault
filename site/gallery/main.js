@@ -574,12 +574,19 @@ function showModelWorkspace(){
  $('.heading').hidden=false;$('.detail-media').hidden=false;$('.workspace-bottom').hidden=false;
  animatePresence($('#workspace-empty'),false,{id:'workspace-empty',immediate:true});
 }
-function applyResults(push=false,{animate=false,autoSelectIfExcluded=false,autoSelectFirst=false}={}){
+function applyResults(push=false,{animate=false,autoSelectIfExcluded=false,autoSelectFirst=false,returnToSelectedOnSearchClear=false}={}){
  state.page=0;
  const previousCount=state.results.length,focusedEmpty=$('#empty-state').contains(document.activeElement);
+ const returnToId=returnToSelectedOnSearchClear&&state.selected&&state.results.some(a=>a.id===state.selected)?state.selected:null;
  phoneContinuity.stop();stopHover();settler.stop();
  wheelContinuity.update(()=>{
-  wheelTitle.reset();state.results=compute();state.keyboard=state.results[0]?.id||null;state.center=state.keyboard;setWheelPosition(0);renderSummary({animate});renderWheel();settler.stop();
+  wheelTitle.reset();state.results=compute();
+  const selectedIndex=returnToId?state.results.findIndex(a=>a.id===returnToId):-1;
+  state.keyboard=selectedIndex>=0?returnToId:state.results[0]?.id||null;state.center=state.keyboard;
+  // Expanding a filtered virtual list must measure the new extent first,
+  // otherwise the browser clamps the elected row's scroll to the old range.
+  if(selectedIndex>=0)measure();
+  setWheelPosition(selectedIndex>=0?selectedIndex*SLOT:0);renderSummary({animate});renderWheel();settler.stop();
  },{keyboard:!animate});
  if((!state.results.length||!wheel.animate)&&shouldAnimateBoundary(previousCount,state.results.length,animate)){
   const target=state.results.length?$('#option-'+state.results[0].id):$('#empty-state');
@@ -1074,7 +1081,7 @@ function visibleFilterGroups(){
 }
 function openFilters(event){
  clearTimeout(searchTimer);
- if(!composition&&state.query!==$('#search').value){state.query=$('#search').value;applyResults(false);}
+ if(!composition&&state.query!==$('#search').value)applySearchValue($('#search').value);
  filterHistoryPushed=false;
  closeInfo();closeMore();
  stopHover();settler.stop();renderFilters();
@@ -1172,26 +1179,37 @@ $('#sort-select').onchange=event=>{
 };
 $('#search').addEventListener('compositionstart',()=>{composition=true;clearTimeout(searchTimer);});
 $('#search').addEventListener('compositionend',()=>{composition=false;queueSearch();});
+function applySearchValue(value,push=false,{activateFirst=false}={}){
+ // An already-empty search has no new search intent; in particular Enter
+ // after a debounced clear must not activate the first unrelated model.
+ if(!state.query.trim()&&!value.trim())return;
+ const selectedIndex=state.results.findIndex(a=>a.id===state.selected);
+ const selectedTop=measuredPad+selectedIndex*SLOT;
+ const selectedWasVisible=selectedIndex>=0&&wheel.clientHeight>0&&selectedTop+SLOT>collectionScroll&&selectedTop<collectionScroll+wheel.clientHeight;
+ const returnToSelectedOnSearchClear=Boolean(state.query.trim()&&!value.trim()&&selectedWasVisible);
+ state.query=value;
+ applyResults(push,{autoSelectFirst:activateFirst&&Boolean(value.trim()),returnToSelectedOnSearchClear});
+}
 function queueSearch(){
  updateSearchClear();
  if(composition)return;
  clearTimeout(searchTimer);
- searchTimer=setTimeout(()=>{state.query=$('#search').value;applyResults(false);},200);
+ searchTimer=setTimeout(()=>applySearchValue($('#search').value),200);
 }
 $('#search').addEventListener('input',queueSearch);
 $('#search').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&!e.isComposing&&!composition){
-  e.preventDefault();clearTimeout(searchTimer);state.query=e.target.value;updateSearchClear();
-  applyResults(true,{autoSelectFirst:true});
+  e.preventDefault();clearTimeout(searchTimer);updateSearchClear();
+  applySearchValue(e.target.value,true,{activateFirst:true});
  }else if(e.key==='Escape'){
   e.preventDefault();e.stopPropagation();
-  if($('#search').value){clearTimeout(searchTimer);$('#search').value='';state.query='';updateSearchClear();applyResults(false);}
+  if($('#search').value){clearTimeout(searchTimer);$('#search').value='';updateSearchClear();applySearchValue('');}
   else{$('#search').blur();wheel.focus({preventScroll:true});}
  }
 });
 $('#search-clear').onclick=()=>{
- clearTimeout(searchTimer);$('#search').value='';state.query='';updateSearchClear();
- applyResults(false);$('#search').focus({preventScroll:true});
+ clearTimeout(searchTimer);$('#search').value='';updateSearchClear();
+ applySearchValue('');$('#search').focus({preventScroll:true});
 };
 function openInfo({animate=false}={}){
  if(pilotSelectionUnavailable(state.selected))return;
