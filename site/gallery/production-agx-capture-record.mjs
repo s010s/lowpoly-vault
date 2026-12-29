@@ -1,4 +1,4 @@
-/** Actual NEW 458 click-stationary-hover and paired two canonical + warm hand current witness. Scoped; public/FPS/right-wheel/human/first-compositor HOLD. */
+/** Actual new #515 title-alias closure; two canonical and warm-hand current private witness, independently signed. Public WebGL/FPS/right-wheel/human/first-compositor remain HOLD. */
 export default {
   "version": 1,
   "profile": "agx-detail-pilot-v1",
@@ -1102,8 +1102,8 @@ export default {
       },
       {
         "path": "site/gallery/presentation-labels.js",
-        "bytes": 19031,
-        "sha256": "fdea7b73d6fe2c65d0a5f38e3bb7750320b96b78a4a664c50d1866c746cc34f2"
+        "bytes": 19083,
+        "sha256": "830f9340c4706f728213d7619cc67fff7a7162059e79ebbe78d3772bc112cb32"
       },
       {
         "path": "site/gallery/production-agx-build.mjs",
@@ -2296,36 +2296,38 @@ export default {
         "sha256": "3eb4268ea14c3aeded44a628eedd5b5f4fa876a6c17803da4e92655059996cf5"
       }
     ],
-    "key": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf"
+    "key": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54"
   },
-  "source_closure_key": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
+  "source_closure_key": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
   "actualCaptureRebind": {
-    "kind": "exact-same-new-458-click-hover-current-two-canonical-warm-hand-and-real-left-intent",
-    "actualCaptureFullClosureKey": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-    "releaseSourceClosureKey": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-    "productionExecutionClosureKey": "fbbfc8729d84f0549078ab7a8f4eadbd8e09a2648bf5c5da57650cc0bb100182",
+    "kind": "exact-same-new-458-title-alias-515-two-canonical-current-warm-hand",
+    "actualCaptureFullClosureKey": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+    "releaseSourceClosureKey": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+    "productionExecutionClosureKey": "0923d413f6a288a8c41ab2b010c7627f0edddc2b4ef2ddd91560ef524c0562ee",
     "excludedTestOnly": [
       "site/ci-simple-build-test.mjs"
     ],
     "exactSourceLeafDiff": [],
     "actualSourceInputs": 458,
     "executionInputs": 457,
-    "actualPrivateCaptureParent": "99fc87e479d0d1af91aae27d15bf2f14b9355875",
-    "actualPrivateCaptureTree": "3ac5b151fb07c057914c855b63b0bda79c24e0a8",
-    "ordinaryCurrentBase": "a6f7881830bee0199dc8a3fde7c17202bfac51a3",
-    "ordinaryCurrentBaseTree": "e978354d1e6c1b90ff648b341aa7ee8e05edabde",
-    "ordinaryCurrentTerminalReceiptSha": "05bd2e55a6ec6a1557f4c0cbf363e9726907fa3e1e6e659ae3636ed5356bedd6",
-    "actualCurrentBrowserReceiptSha": "b5082f853332d6d8fcc2355c24a1ec0284f905fc3c4f573615e857a066b45948",
-    "actualAuthorReceiptSha": "dd1d93f8cdde5fbc33e02bbf9b92f6144cace83795e97ab9d3e50f0035703970",
-    "independentCompositeReceiptSha": "5f64cfe095fa9910a72320fe551b986c3a5a3763c0bb91c898d6d3dd716396df",
-    "actualPendingBuiltRegistrySha": "f5b82621e08eed4c1afda9c6a620255e73d02743af98bb0eeb480ace9325865b",
-    "actualHoverBehavior": "SCOPED_ACTUAL_STATIONARY_CLICK_NO_EXTRA_HOVER_REAL_MOVE_AND_LEFT_WHEEL_RECOVERY",
-    "actualS4R2ControlledSourceTestsSha": "c87b6bc3adf8d927b4062d47e79ecea01bdf3e37ba500f3363ff082c40467947",
-    "actualS4R2SourcePinsSha": "d3291280aafa67b2abb484adc0f80df47f1d210fddf11db30d64a68b10340408",
-    "actualDiagnosticScope": "OBSERVED_HEALTHY_ATTRIBUTE_NULL_ONLY",
+    "actualPrivateCaptureParent": "638d7aa605c1fc8ca6fad2523c6e589224aa1374",
+    "actualPrivateCaptureTree": "0f0a634cb5f9bcf9db3109a184b528b35b8b0554",
+    "actualPrivateSpeculativeDraftToken": true,
+    "ordinaryCurrentBase": "299833f1c83d7369764020ac1e68d14a755d3d41",
+    "ordinaryCurrentBaseTree": "0f0a634cb5f9bcf9db3109a184b528b35b8b0554",
+    "ordinaryCurrentTerminalReceiptSha": "a1803aa3697aae92714686fc9b8365fe4f29a62e8c1d476e060cd9cc950d5506",
+    "ordinaryCurrentGReceiptSha": "7ae585e96634dd9910cb75ac67172e751a630e55cd04fadf97616f7f380801f5",
+    "ordinaryCurrentCenterReceiptSha": "4a0c3d6951d8bd6ab8ba233ea149c42603aefa950af62bf4e5e41978b7a7d9bc",
+    "actualCurrentBrowserReceiptSha": "164612967016a6f906d19e993b8905cbd6f6f67e3d6782e3248441de75e6e2cf",
+    "actualAuthorReceiptSha": "ca1e46010c0e49237b0c7bc90c18496c1fe35c4ec6081d812b96c4033603dae8",
+    "independentCompositeReceiptSha": "c5f0dfb63dac5fbb8fed498d481cd3da9d849f2f55253b805aecfe96951017d6",
+    "actualPendingBuiltRegistrySha": "0b1ff5800236f7d93f40c1075e1231c0b3dde9e28208047ee82e8d2a7013b6f5",
+    "actualHoverBehavior": "NOT_REPEATED_UNCHANGED_CODE_PRIOR_HISTORICAL_ONLY",
+    "actualDiagnosticScope": "CURRENT_TWO_HEALTHY_MODE_NULL_ONLY",
     "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
-    "hardwareFPS": "HOLD",
-    "rightWheel": "HOLD_NOT_ACTUALLY_EXERCISED"
+    "actualPublicWebGL": "HOLD",
+    "firstCompositor": "HOLD",
+    "hardwareFPS": "HOLD"
   },
   "entries": {
     "messelornis": {
@@ -2584,11 +2586,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-        "actualCaptureFullClosureKey": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-        "actualProductionExecutionClosureKey": "fbbfc8729d84f0549078ab7a8f4eadbd8e09a2648bf5c5da57650cc0bb100182",
+        "source_closure_key": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+        "actualCaptureFullClosureKey": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+        "actualProductionExecutionClosureKey": "0923d413f6a288a8c41ab2b010c7627f0edddc2b4ef2ddd91560ef524c0562ee",
         "actualCurrentClosure": true,
-        "closureRebindKind": "exact-same-new-458-click-hover-current-two-canonical-warm-hand-and-real-left-intent",
+        "closureRebindKind": "exact-same-new-458-title-alias-515-two-canonical-current-warm-hand",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2597,19 +2599,18 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "b5082f853332d6d8fcc2355c24a1ec0284f905fc3c4f573615e857a066b45948",
-        "authorActualReceiptSha": "dd1d93f8cdde5fbc33e02bbf9b92f6144cace83795e97ab9d3e50f0035703970",
-        "independentVisualReceiptSha": "5f64cfe095fa9910a72320fe551b986c3a5a3763c0bb91c898d6d3dd716396df",
+        "receiptSha": "164612967016a6f906d19e993b8905cbd6f6f67e3d6782e3248441de75e6e2cf",
+        "authorActualReceiptSha": "ca1e46010c0e49237b0c7bc90c18496c1fe35c4ec6081d812b96c4033603dae8",
+        "independentVisualReceiptSha": "c5f0dfb63dac5fbb8fed498d481cd3da9d849f2f55253b805aecfe96951017d6",
         "actualCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
         "actualCanonicalBytes": 735948,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "e2ae68184d056ce19a353fde280d8f257f6ab6a0f1af52df1306958fb896fd5e",
-        "actualPendingWitnessKey": "d84b034acd92d62141ec3f5a7295b4f928a8513fbf0c565d6caf177748778876",
-        "actualControlledHoverTestsSha": "c87b6bc3adf8d927b4062d47e79ecea01bdf3e37ba500f3363ff082c40467947",
-        "priorActualCaptureReceiptSha": "119b63f328de2c5ef046ffd2fe7e48855d447e9ab658d7cea86380207a26b293",
-        "priorActualIndependentReceiptSha": "11aa1a96f830cd2f7a357d98cbbae8f48a275876c03aac388d9625cdef5a8a84",
+        "actualPendingWitnessKey": "e343fa45a77f82137919cf59237d1d7d9b351b722951ee69098ab171a8b727e0",
+        "priorActualCaptureReceiptSha": "b5082f853332d6d8fcc2355c24a1ec0284f905fc3c4f573615e857a066b45948",
+        "priorActualIndependentReceiptSha": "5f64cfe095fa9910a72320fe551b986c3a5a3763c0bb91c898d6d3dd716396df",
         "previousCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
-        "receiptScope": "actual NEW 458 t0, normal healthy scoped, same existing display; actual click/hover move/left wheel; #517 warm hand only",
+        "receiptScope": "actual new A-only closure two canonical, normal healthy sampled and warm hand; no new hover or public",
         "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
         "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
         "firstCompositor": "HOLD",
@@ -2620,7 +2621,7 @@ export default {
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "1639ce3f69b9a0384ff657fec16fa73298a26350e26c40165b1ddf20a04e0fdf"
+      "key": "481ca4d07bd2e072261a8c541c0bbe59ff5a1307d9a45e2a4b85f6ac9efb1ed0"
     },
     "crevasse-splay": {
       "id": "crevasse-splay",
@@ -2878,11 +2879,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-        "actualCaptureFullClosureKey": "f28b384e5d5e2889c5f99768dd094d26f1a1a0ad493b3f4b0f958163883e2fdf",
-        "actualProductionExecutionClosureKey": "fbbfc8729d84f0549078ab7a8f4eadbd8e09a2648bf5c5da57650cc0bb100182",
+        "source_closure_key": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+        "actualCaptureFullClosureKey": "1de931bae8048850b29188c1aeb03780146f6b51b793d42ecb1ec1fa1664ee54",
+        "actualProductionExecutionClosureKey": "0923d413f6a288a8c41ab2b010c7627f0edddc2b4ef2ddd91560ef524c0562ee",
         "actualCurrentClosure": true,
-        "closureRebindKind": "exact-same-new-458-click-hover-current-two-canonical-warm-hand-and-real-left-intent",
+        "closureRebindKind": "exact-same-new-458-title-alias-515-two-canonical-current-warm-hand",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2891,31 +2892,30 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "b5082f853332d6d8fcc2355c24a1ec0284f905fc3c4f573615e857a066b45948",
-        "authorActualReceiptSha": "dd1d93f8cdde5fbc33e02bbf9b92f6144cace83795e97ab9d3e50f0035703970",
-        "independentVisualReceiptSha": "5f64cfe095fa9910a72320fe551b986c3a5a3763c0bb91c898d6d3dd716396df",
+        "receiptSha": "164612967016a6f906d19e993b8905cbd6f6f67e3d6782e3248441de75e6e2cf",
+        "authorActualReceiptSha": "ca1e46010c0e49237b0c7bc90c18496c1fe35c4ec6081d812b96c4033603dae8",
+        "independentVisualReceiptSha": "c5f0dfb63dac5fbb8fed498d481cd3da9d849f2f55253b805aecfe96951017d6",
         "actualCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
         "actualCanonicalBytes": 845466,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "8207b9f58854151cc2e8bec6d41351b30c4f6ffa0bcd4d8627bf7d075c06c540",
-        "actualPendingWitnessKey": "ddcb24cfe3a89060a75eb132fc1fd059f59f94a7fa9686bdb3ad748dad39875e",
-        "actualControlledHoverTestsSha": "c87b6bc3adf8d927b4062d47e79ecea01bdf3e37ba500f3363ff082c40467947",
-        "priorActualCaptureReceiptSha": "119b63f328de2c5ef046ffd2fe7e48855d447e9ab658d7cea86380207a26b293",
-        "priorActualIndependentReceiptSha": "11aa1a96f830cd2f7a357d98cbbae8f48a275876c03aac388d9625cdef5a8a84",
+        "actualPendingWitnessKey": "e6cb3d9efc41ca0f2a4fe3c9a5daaa703b4c83dcd2a0857dacbfc65e72c62bf3",
+        "priorActualCaptureReceiptSha": "b5082f853332d6d8fcc2355c24a1ec0284f905fc3c4f573615e857a066b45948",
+        "priorActualIndependentReceiptSha": "5f64cfe095fa9910a72320fe551b986c3a5a3763c0bb91c898d6d3dd716396df",
         "previousCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
-        "receiptScope": "actual NEW 458 t0, normal healthy scoped, same existing display; actual click/hover move/left wheel; #517 warm hand only",
+        "receiptScope": "actual new A-only closure two canonical, normal healthy sampled and warm hand; no new hover or public",
         "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
         "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
         "firstCompositor": "HOLD",
-        "handWarmth": "NOT_TESTED_FOR_THIS_MODEL",
+        "handWarmth": "SCOPED_ACTUAL_WARM_HAND_ON_OFF_PASS",
         "humanComparison": "HOLD",
         "rightWheel": "HOLD_NOT_ACTUALLY_EXERCISED",
         "hardwareFPS": "HOLD",
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "396d1679e1420546ec636bc8039402f4527238143f759b78270665ca4c50fb9f"
+      "key": "2fbc6e618e938a901c82735c890f4f65658b6255da716f3e8a2ad1164a5a343c"
     }
   },
-  "registry_sha256": "f67b2e7f83728e6d5f687e09323e3d8257e8d949843d9a74df8242b07ec7b5b1"
+  "registry_sha256": "d4af727593099ac4bb236e50acebbbf2c107a3f4724a45afa1701c6a45086f7d"
 };

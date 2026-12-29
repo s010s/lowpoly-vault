@@ -73,7 +73,7 @@ const names = {
   "dogtooth-spar-cavity": ["Dogtooth spar cavity form study","犬牙状方解石晶洞"],
   "asteriacites-resting-impression": ["Asteriacites resting impression","Asteriacites 星状停栖迹"],
   "ancyloceras": ["Ancyloceras hook-shaped ammonite shell","Ancyloceras 长柄钩菊石壳","Ancyloceras","钩菊石","鉤菊石","勾菊石"],
-  "triarthrus": ["Triarthrus limb-exposed trilobite","Triarthrus（显肢三叶虫）"],
+  "triarthrus": ["Triarthrus limb-exposed trilobite","Triarthrus（显肢三叶虫）","Triarthrus（奥陶纪三叶虫）","三分節蟲"],
   "pulmonoscorpius": ["Pulmonoscorpius long-tailed scorpion","Pulmonoscorpius（长尾蝎类）"],
   "mesolimulus": ["Mesolimulus Jurassic horseshoe crab","Mesolimulus（侏罗纪鲎类）","Mesolimulus","中生鲎","中生鱟"],
   "borophagus": ["Borophagus","Borophagus（古哺乳形类）"],
