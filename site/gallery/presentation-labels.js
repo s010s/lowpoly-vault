@@ -167,7 +167,7 @@ const names = {
   lepidodendron: ["Carboniferous lycopsid concept","石炭纪鳞木"],
   montlivaltia: ["Montlivaltia-inspired stalked solitary cup coral","受 Montlivaltia 启发的有柄单体杯状珊瑚"],
   cobbania: ["Cobbania Floating Plant","Cobbania 浮水植物"],
-  montsechia: ["Montsechia Water Plant","Montsechia 水生植物"],
+  montsechia: ["Montsechia Water Plant","Montsechia 水生植物","Montsechia（早期被子植物）"],
   saccocoma: ["Stylized Saccocoma","风格化无柄海百合（Saccocoma）","风格化无柄游泳海百合"],
   vermicularia: ["vermicularia","不规则管状贝壳复原"],
   weichselia: ["weichselia"],
