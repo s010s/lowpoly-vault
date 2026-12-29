@@ -1,4 +1,4 @@
-/** Actual UI R3 search clear closure, two unchanged canonical images, independent capture and scoped full1000 fixture. Warm hand actual only Messelornis. Public hardware/FPS/first compositor/right-wheel remain HOLD. */
+/** Actual Montsechia title/complete old alias source closure, two unchanged canonical images and independent writer/capture. Warm hand actual only Messelornis. Public hardware/FPS/first compositor/right-wheel remain HOLD. */
 export default {
   "version": 1,
   "profile": "agx-detail-pilot-v1",
@@ -1102,8 +1102,8 @@ export default {
       },
       {
         "path": "site/gallery/presentation-labels.js",
-        "bytes": 19083,
-        "sha256": "830f9340c4706f728213d7619cc67fff7a7162059e79ebbe78d3772bc112cb32"
+        "bytes": 19120,
+        "sha256": "05a9b92fc49893f48d232caf34265c30fce5c4233f3136c3bbda6cb9a67e1858"
       },
       {
         "path": "site/gallery/production-agx-build.mjs",
@@ -2296,43 +2296,44 @@ export default {
         "sha256": "3eb4268ea14c3aeded44a628eedd5b5f4fa876a6c17803da4e92655059996cf5"
       }
     ],
-    "key": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641"
+    "key": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed"
   },
-  "source_closure_key": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
+  "source_closure_key": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
   "actualCaptureRebind": {
-    "kind": "same-new-458-UI-R3-clear-search-preserve-current-two-canonical-warm-hand",
-    "actualCaptureFullClosureKey": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-    "releaseSourceClosureKey": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-    "productionExecutionClosureKey": "216b107656bcff55fc9ff42a761562955b1acf6fa124e2077b9704a61f06423f",
+    "kind": "same-new-458-formal-montsechia-title-full-old-alias-two-canonical-warm-hand",
+    "actualCaptureFullClosureKey": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+    "releaseSourceClosureKey": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+    "productionExecutionClosureKey": "f6ad2471c7790f5acd932ebd11b7d4aec1fe7a4f52f008bc6fe16e6bc9160885",
     "excludedTestOnly": [
       "site/ci-simple-build-test.mjs"
     ],
     "exactSourceLeafDiff": [],
     "actualSourceInputs": 458,
     "executionInputs": 457,
-    "actualPrivateCaptureParent": "dd565fbfc10dbd7282e8b57293663dcd69dbad2b",
-    "actualPrivateCaptureTree": "86e1646ae5c16b0b9e5e642150cf104c139d07a3",
+    "actualPrivateCaptureParent": "b252e1cef1f4f8dbd28259651fe647be37e6a45b",
+    "actualPrivateCaptureTree": "a5ca2caaa218e9db53e3e75baeca0e5e7966dfde",
     "actualPrivateDraftToken": true,
-    "ordinaryCurrentBase": "aad544125fa0a7a44b1240bb6e26aac582c1fa5e",
-    "ordinaryCurrentBaseTree": "35e614334ce2d795a895fa241ccd6ffc857f51a3",
-    "ordinaryCurrentTerminalReceiptSha": "e8a262fec0a2fb94b9c56e83ca16bb253f423cba69b288eb98b5dec335e77630",
-    "ordinaryCurrentGReceiptSha": "98c0d6ce70746155855001ea21ecb4eee285b7dad5e2ede24cf04411c10cfa66",
-    "ordinaryCurrentCenterReceiptSha": "dd1b6234e23570721b352f1aa32d24bdfd6dccfbdcdba980128cb6f870c4d354",
-    "ordinaryCurrentNamedZIPReceiptSha": "7dfce8ff827038f9dfc4ecb6967e206e6f915d979fc09b53b7190592ee6cdc3e",
-    "actualCurrentBrowserReceiptSha": "07533322fd5528eebb33144eefe94b39ffb1341d8e3790a74c827597b5bc47c7",
-    "actualAuthorReceiptSha": "fb8dceac2385cd3bc8926021bab1f29bed4bbb94a952f14dc99b95eab0452164",
-    "independentCompositeReceiptSha": "77fc00cca910ca5fb5a647cf194c4a215aad8a5b1db4e0d9fde18c7534e3da02",
-    "actualFull1000MetadataPrivateFixtureReceiptSha": "4bc49247f4862719a8db3061e1530ae2b5751678273003732aacb031e5134f3a",
-    "actualFull1000MetadataIndependentFixtureSHA": "0c95de5865b6ae7e9df431f810d2065cd53b0da74a53b4ede2d36ee5f1399f99",
-    "actualPendingBuiltRegistrySha": "826b8a90af38457473128d4ca83572f7edb6c5d0327e914416a31c9ab7982cd5",
+    "ordinaryCurrentBase": "b252e1cef1f4f8dbd28259651fe647be37e6a45b",
+    "ordinaryCurrentBaseTree": "a5ca2caaa218e9db53e3e75baeca0e5e7966dfde",
+    "ordinaryCurrentTerminalReceiptSha": "1d3b21cdc5828c1fea669d5bb8e50495b8a86b96aff3bee9f31157be0cfdda14",
+    "ordinaryCurrentGReceiptSha": "44a1a9baf46bb7037bd77eac043f26c3d0f75af83dd70aa507debb5e6a753af8",
+    "ordinaryCurrentCenterReceiptSha": "09a6063414e247042c5a75af5a601c263120fb0dd9c20775a992a94c0ac144ea",
+    "ordinaryCurrentNamedZIPReceiptSha": "23b129a18e5bda84ae650d4c7a526f0d75822a0d8ca9b5f6728ddb7c418e95c7",
+    "ordinaryCurrentOwnerTerminalReceiptSha": "f2c33306d9c99f51dca157fbb2296e3989d56b9b02877a454f45b7cd8d8e8781",
+    "actualCurrentBrowserReceiptSha": "d06123681cb5fb7c64d20f315763bb491e1e840337dd3be5bce5b15353cc7e66",
+    "actualAuthorReceiptSha": "569d290ef91a78f4655abfb46eccfd1b81de6fbc220bfbd0fdb60c0dc76073fe",
+    "independentCompositeReceiptSha": "19003b37ceddcefb88aadf157ec3fc8449c23e812744c2c0c1f144965faf65a0",
+    "actualFull1000TitleAliasWriterAuthorSha": "5a97f9cebd41dff5841b88e308241c219a81bc872162e12eb667ea2b0fc23860",
+    "actualFull1000TitleAliasWriterIndependentSha": "9cd50559bf9c79e772dd3c21b0ad3735e49148d91ceb58281498db0230d111d9",
+    "actualPendingBuiltRegistrySha": "64306bea56bfe8da83bf798c7e23af2abd18976ce5b25c3c7cb995df8342a45c",
+    "actualTitleAndAliasScope": "Montsechia Chinese title only; full old exact label retained as alias; 13 complete source search queries; only new title K1145; no new model, old six source and science scope unchanged",
     "actualHoverBehavior": "NOT_REPEATED_UNCHANGED_CODE_PRIOR_HISTORICAL_ONLY",
     "actualDiagnosticScope": "CURRENT_TWO_HEALTHY_MODE_NULL_ONLY",
     "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
     "actualPublicWebGL": "HOLD",
     "firstCompositor": "HOLD",
     "hardwareFPS": "HOLD",
-    "actualWarmHandScope": "MESSELORNIS_ONLY; CREVASSE-SPLAY_NOT_TESTED_FOR_THIS_MODEL",
-    "fixtureScope": "1000 metadata, two-pilot SSR, #82 sole true GLB, 20 absent fixture art paths/120 requests not tested; not public hardware performance"
+    "actualWarmHandScope": "MESSELORNIS_ONLY; CREVASSE-SPLAY_NOT_TESTED_FOR_THIS_MODEL"
   },
   "entries": {
     "messelornis": {
@@ -2591,11 +2592,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-        "actualCaptureFullClosureKey": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-        "actualProductionExecutionClosureKey": "216b107656bcff55fc9ff42a761562955b1acf6fa124e2077b9704a61f06423f",
+        "source_closure_key": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+        "actualCaptureFullClosureKey": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+        "actualProductionExecutionClosureKey": "f6ad2471c7790f5acd932ebd11b7d4aec1fe7a4f52f008bc6fe16e6bc9160885",
         "actualCurrentClosure": true,
-        "closureRebindKind": "same-new-458-UI-R3-clear-search-preserve-current-two-canonical-warm-hand",
+        "closureRebindKind": "same-new-458-formal-montsechia-title-full-old-alias-two-canonical-warm-hand",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2604,18 +2605,18 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "07533322fd5528eebb33144eefe94b39ffb1341d8e3790a74c827597b5bc47c7",
-        "authorActualReceiptSha": "fb8dceac2385cd3bc8926021bab1f29bed4bbb94a952f14dc99b95eab0452164",
-        "independentVisualReceiptSha": "77fc00cca910ca5fb5a647cf194c4a215aad8a5b1db4e0d9fde18c7534e3da02",
+        "receiptSha": "d06123681cb5fb7c64d20f315763bb491e1e840337dd3be5bce5b15353cc7e66",
+        "authorActualReceiptSha": "569d290ef91a78f4655abfb46eccfd1b81de6fbc220bfbd0fdb60c0dc76073fe",
+        "independentVisualReceiptSha": "19003b37ceddcefb88aadf157ec3fc8449c23e812744c2c0c1f144965faf65a0",
         "actualCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
         "actualCanonicalBytes": 735948,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "e2ae68184d056ce19a353fde280d8f257f6ab6a0f1af52df1306958fb896fd5e",
-        "actualPendingWitnessKey": "d4794aaab52de6d717b89533b6da753aa63a68a30565c6a1f49d21efdc0fc721",
-        "priorActualCaptureReceiptSha": "164612967016a6f906d19e993b8905cbd6f6f67e3d6782e3248441de75e6e2cf",
-        "priorActualIndependentReceiptSha": "c5f0dfb63dac5fbb8fed498d481cd3da9d849f2f55253b805aecfe96951017d6",
+        "actualPendingWitnessKey": "1e763cf3bfd4eca62e0e90e4739d71ca0e62478b4713061c833fad925977962a",
+        "priorActualCaptureReceiptSha": "07533322fd5528eebb33144eefe94b39ffb1341d8e3790a74c827597b5bc47c7",
+        "priorActualIndependentReceiptSha": "77fc00cca910ca5fb5a647cf194c4a215aad8a5b1db4e0d9fde18c7534e3da02",
         "previousCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
-        "receiptScope": "actual new UI R3 closure two canonical, normal healthy sampled; warm hand actual only messelornis; private real full1000 metadata search/clear fixture not public and no new hover",
+        "receiptScope": "actual new alias title 458 closure two canonical, normal healthy sampled; warm hand actual only messelornis; full1000 private real source writer 13 old/new search queries not yet public",
         "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
         "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
         "firstCompositor": "HOLD",
@@ -2626,7 +2627,7 @@ export default {
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "4c48fdba5df6f56190571e5c7ad6b193c78bf1ac742c14d3683e94eaa3a613fe"
+      "key": "9cdad1e8ec7a42a2523ab30a4471ffcd94555b925c2b23fb0df628d8f37d479f"
     },
     "crevasse-splay": {
       "id": "crevasse-splay",
@@ -2884,11 +2885,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-        "actualCaptureFullClosureKey": "3b3eb24bc2b5be4c3dce83a06862463085fe72e97bc326c2d618ca848bc9d641",
-        "actualProductionExecutionClosureKey": "216b107656bcff55fc9ff42a761562955b1acf6fa124e2077b9704a61f06423f",
+        "source_closure_key": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+        "actualCaptureFullClosureKey": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
+        "actualProductionExecutionClosureKey": "f6ad2471c7790f5acd932ebd11b7d4aec1fe7a4f52f008bc6fe16e6bc9160885",
         "actualCurrentClosure": true,
-        "closureRebindKind": "same-new-458-UI-R3-clear-search-preserve-current-two-canonical-warm-hand",
+        "closureRebindKind": "same-new-458-formal-montsechia-title-full-old-alias-two-canonical-warm-hand",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2897,18 +2898,18 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "07533322fd5528eebb33144eefe94b39ffb1341d8e3790a74c827597b5bc47c7",
-        "authorActualReceiptSha": "fb8dceac2385cd3bc8926021bab1f29bed4bbb94a952f14dc99b95eab0452164",
-        "independentVisualReceiptSha": "77fc00cca910ca5fb5a647cf194c4a215aad8a5b1db4e0d9fde18c7534e3da02",
+        "receiptSha": "d06123681cb5fb7c64d20f315763bb491e1e840337dd3be5bce5b15353cc7e66",
+        "authorActualReceiptSha": "569d290ef91a78f4655abfb46eccfd1b81de6fbc220bfbd0fdb60c0dc76073fe",
+        "independentVisualReceiptSha": "19003b37ceddcefb88aadf157ec3fc8449c23e812744c2c0c1f144965faf65a0",
         "actualCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
         "actualCanonicalBytes": 845466,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "8207b9f58854151cc2e8bec6d41351b30c4f6ffa0bcd4d8627bf7d075c06c540",
-        "actualPendingWitnessKey": "9a9c8502136c90b168503b37261109b159791b763387f8ed1bc29bb6b657b94e",
-        "priorActualCaptureReceiptSha": "164612967016a6f906d19e993b8905cbd6f6f67e3d6782e3248441de75e6e2cf",
-        "priorActualIndependentReceiptSha": "c5f0dfb63dac5fbb8fed498d481cd3da9d849f2f55253b805aecfe96951017d6",
+        "actualPendingWitnessKey": "f92a3dd52b3e253e43efedbe8ab6273eb181b741d241980c132a8db178fa23c2",
+        "priorActualCaptureReceiptSha": "07533322fd5528eebb33144eefe94b39ffb1341d8e3790a74c827597b5bc47c7",
+        "priorActualIndependentReceiptSha": "77fc00cca910ca5fb5a647cf194c4a215aad8a5b1db4e0d9fde18c7534e3da02",
         "previousCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
-        "receiptScope": "actual new UI R3 closure two canonical, normal healthy sampled; warm hand actual only messelornis; private real full1000 metadata search/clear fixture not public and no new hover",
+        "receiptScope": "actual new alias title 458 closure two canonical, normal healthy sampled; warm hand actual only messelornis; full1000 private real source writer 13 old/new search queries not yet public",
         "diagnosticHealthy": "OBSERVED_ENUM_NULL_SCOPED_PASS",
         "actualFallbackCause": "HOLD_NO_REAL_FAILURE_DIAGNOSIS",
         "firstCompositor": "HOLD",
@@ -2919,8 +2920,8 @@ export default {
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "1a16373c3803df4ccefd614dcb442c836c6f837e4358a5c36b26ee71d41cf9f5"
+      "key": "2a63eb7f8aa012cbdf550bcd6530407196d37f4e0ac6e783242575983b005ee6"
     }
   },
-  "registry_sha256": "f84110554b18ebfa15b640f325113ce0bd3c7b881965b7d87a32a179ee33e3ac"
+  "registry_sha256": "af19453b7f03949ceee24a983777b49c3abceccc3741d0f609027808d38f7343"
 };
