@@ -14,7 +14,7 @@ import {initTheme} from '../theme.js';
 import {modelShortName,galleryCategoryLabel,duplicateZhNames,disambiguatedName} from './presentation-labels.js';
 import {categoryLabel,isUserFacingPack,curatedPackLabel,formatBytes,formatTrianglesCompact,setStoredLang,getStoredWireframe,setStoredWireframe} from '../shared-ui.js';
 import {HoverTurntable,loadHoverPoints} from './hover-turntable.js';
-import {HoverIntent,hoverRowAt} from './hover-intent.js';
+import {HoverIntent,hoverRowAt,explicitSelectionPointer} from './hover-intent.js';
 import {ThumbnailQueue} from './thumbnail-queue.js';
 import {WheelTitle} from './wheel-title.js';
 import {WheelGuides} from './wheel-guides.js';
@@ -438,9 +438,9 @@ const hover=new HoverIntent({
   };
  }
 });
-function stopHover(){hover.clear();renderer?.stopHover();}
+function stopHover(event){if(event){if(!hover.clearFromPointer(event))return;}else hover.clear();renderer?.stopHover();}
 document.addEventListener('pointermove',event=>hover.pointer(event),{passive:true});
-document.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')stopHover();},{passive:true});
+document.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')stopHover(event);},{passive:true});
 document.documentElement.addEventListener('pointerleave',stopHover);
 window.addEventListener('pointercancel',stopHover);
 document.addEventListener('visibilitychange',()=>{
@@ -486,7 +486,7 @@ function renderWheel(){
   if(!row){row=document.createElement('div');row.className='slot';row.dataset.id=asset.id;row.id='option-'+asset.id;row.role='option';row.innerHTML='<div class="slot-motion"><span class="slot-marker" aria-hidden="true"></span><div class="slot-image"><img alt="" draggable="false">'+thumbnailPlaceholderMarkup()+'</div><div class="slot-copy"><strong></strong><small></small><div class="current"></div></div></div>';
    row._parts={strong:row.querySelector('strong'),small:row.querySelector('small'),cur:row.querySelector('.current'),img:row.querySelector('img')};
    row.addEventListener('pointerdown',()=>{if(!mobile())warmDetailPoster(asset,{priority:'high'});},{passive:true});
-   row.addEventListener('click',()=>choose(asset.id,{center:true}));
+   row.addEventListener('click',event=>choose(asset.id,{center:true,selectionPointer:explicitSelectionPointer(event)}));
    slots.append(row);
   }
   const parts=row._parts||(row._parts={strong:row.querySelector('strong'),small:row.querySelector('small'),cur:row.querySelector('.current'),img:row.querySelector('img')});
@@ -522,7 +522,7 @@ function renderWheel(){
 }
 const settler=new WheelSettler({read:()=>wheel.scrollTop,write:value=>{setWheelPosition(value);renderWheel();},targets:wheelTargets,center:id=>{state.center=id;},settled:()=>{hover.refresh();schedulePosterWarmup();},reduced});
 wheel.addEventListener('scroll',()=>{if(!wheel.clientHeight||restoringHistory)return;collectionScroll=wheel.scrollTop;if(programmaticPosition!==null&&Math.abs(wheel.scrollTop-programmaticPosition)<1){programmaticPosition=null;if(!wheelContinuity.active)renderWheel();saveCurrentHistory();return;}programmaticPosition=null;phoneContinuity.stop();wheelContinuity.stop();cancelPosterWarmup();hover.scroll();settler.scrolled();renderWheel();saveCurrentHistory();},{passive:true});
-wheel.addEventListener('wheel',()=>{hasBrowsed=true;cancelPosterWarmup();hover.scroll();settler.input(true);},{passive:true});wheel.addEventListener('pointerdown',event=>{hasBrowsed=true;if(event.pointerType==='touch')stopHover();else if(hover.row!==event.target?.closest?.('.slot'))hover.pause();settler.pointerDown();},{passive:true});window.addEventListener('pointerup',()=>{if(settler.pressed)settler.pointerUp();},{passive:true});window.addEventListener('pointercancel',()=>{if(settler.pressed)settler.pointerUp();},{passive:true});wheel.addEventListener('touchstart',()=>{hasBrowsed=true;stopHover();settler.input();},{passive:true});
+wheel.addEventListener('wheel',event=>{hasBrowsed=true;cancelPosterWarmup();hover.wheelInput(event);settler.input(true);},{passive:true});wheel.addEventListener('pointerdown',event=>{hasBrowsed=true;if(event.pointerType==='touch')stopHover(event);else if(hover.row!==event.target?.closest?.('.slot'))hover.pause();settler.pointerDown();},{passive:true});window.addEventListener('pointerup',()=>{if(settler.pressed)settler.pointerUp();},{passive:true});window.addEventListener('pointercancel',()=>{if(settler.pressed)settler.pointerUp();},{passive:true});wheel.addEventListener('touchstart',event=>{hasBrowsed=true;stopHover(event);settler.input();},{passive:true});
 wheel.addEventListener('keydown',event=>{
  if(event.ctrlKey||event.metaKey||event.altKey)return;const keys=['ArrowUp','ArrowDown','Home','End','PageUp','PageDown','Enter',' '];if(!keys.includes(event.key))return;hasBrowsed=true;event.preventDefault();stopHover();settler.stop();let index=Math.max(0,state.results.findIndex(a=>a.id===state.keyboard));
  if(event.key==='Enter'||event.key===' '){if(state.results[index])choose(state.results[index].id,{center:true});return;}
@@ -828,7 +828,7 @@ function showUnavailablePilotSelection(id,{push,openMobile,center,syncHistory}){
  if(syncHistory){if(push)pushHistory();else saveCurrentHistory();}
  stage.style.touchAction=mobile()?'pan-y':'none';syncMobileChrome();detailHeadingLayout.refresh();
 }
-async function choose(id,{push=true,openMobile=true,activateMobile=false,center=false,syncHistory=true,phoneSource=null,keepMissingBanner=false,direction=0}={}){
+async function choose(id,{push=true,openMobile=true,activateMobile=false,center=false,syncHistory=true,phoneSource=null,keepMissingBanner=false,direction=0,selectionPointer=null}={}){
  const asset=sample.find(a=>a.id===id);if(!asset)return;
  clearDetailFailure(stage);
  const guardedOwner=bindPendingOwnerGuard(document.documentElement,id);
@@ -852,7 +852,7 @@ async function choose(id,{push=true,openMobile=true,activateMobile=false,center=
  const source=canonicalFirst||guardedOwner?null:(opening?.art||(wheelArt||(wasOpen?stagePoster.frame(id):null)));
  if(opening||wasOpen)phoneContinuity.stop();
  const changedModel=Boolean(state.selected&&state.selected!==id);
- cancelPosterWarmup(id);ui.resetCopy();if(push&&syncHistory)saveCurrentHistory();if(push)state.view='detail';const version=++selectionVersion;clearTimeout(selectionLoadingTimer);selectionLoadingTimer=0;closeInfo();if(typeof closeMore==='function')closeMore();hover.pause();settler.stop();state.selected=id;state.keyboard=id;currentReady=false;compareLoadKind=null;compareError=false;mobile3DActive=Boolean(isPhone&&activateMobile);stage.dataset.modelId=id;stage.dataset.state='loading';title.textContent=short(asset);$('#subtitle').textContent=assetSummaryLine(asset);syncMetricCard(asset);
+ cancelPosterWarmup(id);ui.resetCopy();if(push&&syncHistory)saveCurrentHistory();if(push)state.view='detail';const version=++selectionVersion;clearTimeout(selectionLoadingTimer);selectionLoadingTimer=0;closeInfo();if(typeof closeMore==='function')closeMore();if(center&&selectionPointer)hover.pauseForExplicitSelection(selectionPointer);else hover.pause();settler.stop();state.selected=id;state.keyboard=id;currentReady=false;compareLoadKind=null;compareError=false;mobile3DActive=Boolean(isPhone&&activateMobile);stage.dataset.modelId=id;stage.dataset.state='loading';title.textContent=short(asset);$('#subtitle').textContent=assetSummaryLine(asset);syncMetricCard(asset);
  $('#download').href=urlAsset(asset.glb);$('#blend').href=urlAsset(asset.blend);setDownloadsDisabled(false);
  const zipBtn=$('#download-zip');zipBtn.hidden=!(asset.downloads?.bundle||(asset.glb&&asset.blend));
  detailHeadingLayout.apply(asset);
