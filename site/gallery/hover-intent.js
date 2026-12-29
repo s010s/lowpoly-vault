@@ -5,14 +5,38 @@ export class HoverIntent {
     frame=typeof globalThis.requestAnimationFrame==='function'?fn=>globalThis.requestAnimationFrame(fn):null,
     cancelFrame=id=>globalThis.cancelAnimationFrame?.(id),painted=()=>null}) {
     Object.assign(this,{hit,enabled,ready,idle,create,schedule,cancel,frame,cancelFrame,painted});
-    this.point=null;this.request=null;this.timer=null;this.row=null;
+    this.point=null;this.selectionAnchor=null;this.request=null;this.timer=null;this.row=null;
     this.scrollGeneration=0;this.paintedGeneration=0;this.paintGate=null;
   }
   pointer(event) {
+    if(this.selectionAnchor&&event.isTrusted!==true)return;
     if(event.pointerType==='touch'){this.clear();return;}
-    this.point={x:event.clientX,y:event.clientY};this.refresh();
+    const point={x:event.clientX,y:event.clientY};
+    if(this.selectionAnchor){
+      // A trusted movement at a new coordinate is a new intentional hover.
+      // Layout-driven movement at the consumed click coordinate is not.
+      if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||
+        (point.x===this.selectionAnchor.x&&point.y===this.selectionAnchor.y))return;
+      this.selectionAnchor=null;
+    }
+    this.point=point;this.refresh();
   }
-  target() { return this.point&&this.enabled()&&this.idle()?this.hit(this.point):null; }
+  target() { return !this.selectionAnchor&&this.point&&this.enabled()&&this.idle()?this.hit(this.point):null; }
+  pauseForExplicitSelection(point) {
+    // Same cancellation/adoption point as the ordinary selection pause, but the
+    // click consumed this old pointer. Its programmatic recenter must not begin
+    // a new secondary GLB under the unmoved pointer once the right view is ready.
+    this.selectionAnchor={x:point.x,y:point.y};this.point=this.selectionAnchor;this.pause();
+  }
+  wheelInput(event) {
+    if(this.selectionAnchor&&event.isTrusted===true&&!event.ctrlKey&&!event.metaKey&&
+      Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)){
+      this.selectionAnchor=null;this.point={x:event.clientX,y:event.clientY};
+    }
+    // A genuine user wheel resumes the existing settle/thumbnail/paint gate.
+    // Programmatic scroll only calls scroll(), so it cannot rearm the click.
+    this.scroll();
+  }
   scroll() {this.scrollGeneration++;this.pause();}
   pause() {
     if(this.timer!==null)this.cancel(this.timer);
@@ -20,7 +44,14 @@ export class HoverIntent {
     const gate=this.paintGate;this.paintGate=null;if(gate?.frame!=null)this.cancelFrame(gate.frame);
     const request=this.request;this.request=null;request?.session?.stop();
   }
-  clear() { this.point=null;this.pause(); }
+  clearFromPointer(event) {
+    // While a real selection consumes the old pointer, an untrusted lifecycle
+    // event must not clear that guard and enable a subsequent synthetic move.
+    // Real input/lifecycle events and the ordinary explicit clear() still work.
+    if(this.selectionAnchor&&event?.isTrusted!==true)return false;
+    this.clear();return true;
+  }
+  clear() { this.selectionAnchor=null;this.point=null;this.pause(); }
   refresh() {
     const row=this.target();
     if(!row||!this.ready()){this.pause();return;}
@@ -70,6 +101,13 @@ export class HoverIntent {
       }
     }
   }
+}
+
+/** Only a real primary pointer click on a row consumes its old hover intent. */
+export function explicitSelectionPointer(event) {
+  if(event?.isTrusted!==true||event.button!==0||!(event.detail>0)||event.pointerType==='touch'||
+    !Number.isFinite(event.clientX)||!Number.isFinite(event.clientY))return null;
+  return {x:event.clientX,y:event.clientY};
 }
 
 /** Hit-test current geometry, not the row that happened to receive pointermove. */
