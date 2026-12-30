@@ -338,3 +338,106 @@ test('production marker uses the remaining deadline as its per-request abort bud
   assert.deepEqual(trace, ['release-build.json', 'release-build.json']);
   assert.deepEqual(delays, [5000]);
 });
+
+const pinnedFull = `assets/gallery-${expectedSha}.json`;
+function pinnedReadinessFixture({responses = [], markers, budget = 120000, enabled = true, path = pinnedFull, fault} = {}) {
+  const {options} = fixture({fault}), legacy = options.fetcher, trace = [], sleeps = [];
+  let time = 0, fullCalls = 0, markerCalls = 0, successBodies = 0;
+  const body = () => ({total: options.source.assets.length, assets: options.source.assets, gallery_release: {source_commit: expectedSha}});
+  const advance = ms => { time += ms; };
+  options.markerWaitMs = budget; options.waitForVersionedGallery = enabled;
+  options.markerNow = () => time; options.sleep = async ms => { sleeps.push(ms); advance(ms); };
+  options.fetcher = async (url, init) => {
+    const p = url.pathname.replace('/vault/', ''); trace.push({p, t:time, redirect:init.redirect});
+    assert.equal(url.origin, 'https://example.test'); assert.equal(url.search, '?deployment='+expectedSha);
+    assert.equal(init.cache, 'no-store');
+    if (p === 'release-build.json') {
+      const j = markers ? markers({time, call:++markerCalls, advance}) : expectedSha;
+      if (j instanceof Response) return j;
+      return Response.json({source_commit:j, models:3, gallery_path:path, catalog_path: path === pinnedFull ? `assets/catalog-${expectedSha}.json` : 'assets/catalog.json'});
+    }
+    if (p === pinnedFull) {
+      const index=fullCalls++, r = responses[Math.min(index, responses.length - 1)];
+      if (typeof r === 'function') return r({body:body(), advance, init});
+      if (typeof r === 'number' && r !== 200) return new Response('test response', {status:r,
+        headers:{'content-type':'text/plain','cf-ray':'bounded-fixture-edge','set-cookie':'test-cookie-not-for-reports'}});
+      const response=Response.json(body()), read=response.json.bind(response);
+      response.json=async()=>{successBodies++;return read();};
+      return response;
+    }
+    return legacy(url,init);
+  };
+  return {options, trace, sleeps, time:()=>time, gathers:()=>fullCalls, successBodies:()=>successBodies};
+}
+test('official exact full: first HTTP200 reuses one consumed body, all original checks still run',async()=>{
+  const f=pinnedReadinessFixture();const r=await checkDelivery(f.options);
+  assert.equal(r.status,'PASS'); assert.equal(r.passed,2); assert.equal(f.trace.length,13);
+  assert.deepEqual(f.trace.slice(0,3).map(x=>x.p),['release-build.json',pinnedFull,'assets/manifest.json']);
+  assert.equal(f.trace[1].redirect,'manual'); assert.equal(f.gathers(),1); assert.equal(f.successBodies(),1);
+  assert.deepEqual(f.sleeps,[]); assert.equal(r.gallery_readiness.attempt_count,1);assert.equal(r.gallery_readiness.observations[0].result,'CURRENT');
+});
+test('only exact full: 404 then 503 then same-URL exact 200; preserve both actual statuses without secrets',async()=>{
+  const f=pinnedReadinessFixture({responses:[404,()=>new Response('later',{status:503,headers:{'retry-after':'7','content-type':'text/plain'}}),200]});
+  const r=await checkDelivery(f.options);assert.equal(r.status,'PASS');assert.equal(r.passed,2);
+  assert.deepEqual(f.sleeps,[5000,7000]);assert.deepEqual(f.trace.filter(x=>x.p===pinnedFull).map(x=>x.t),[0,5000,12000]);
+  assert.deepEqual(r.gallery_readiness.observations.map(x=>[x.http_status,x.result]),[[404,'TRANSIENT'],[503,'TRANSIENT'],[200,'CURRENT']]);
+  assert.equal(r.gallery_readiness.observations[0].details.response_headers['cf-ray'],'bounded-fixture-edge');
+  assert(!JSON.stringify(r).includes('test-cookie-not-for-reports')); assert.equal(f.successBodies(),1);
+});
+test('shared clock: 115s marker, full 503 Retry-After 9s consumes only remaining 5s; zero further GETs',async()=>{
+  const f=pinnedReadinessFixture({markers:({time})=>time<115000?'d'.repeat(40):expectedSha,responses:[()=>new Response('later',{status:503,headers:{'retry-after':'9'}}),200]});
+  await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.marker_readiness.elapsed_ms,115000);assert.equal(e.gallery_readiness.status,'TIMEOUT');assert.equal(e.gallery_readiness.remaining_budget_at_start_ms,5000);assert.equal(e.gallery_readiness.observations[0].http_status,503);assert.equal(e.delivery_error_kind,'PINNED_GALLERY_PROPAGATION_TIMEOUT');return true});
+  assert.equal(f.time(),120000);assert.equal(f.gathers(),1);assert(!f.trace.some(x=>x.p==='assets/manifest.json'||x.p.endsWith('.glb')));
+});
+test('shared retry deadline also caps each full request, rejects valid body first completed too late',async t=>{
+  const caps=[];t.mock.method(AbortSignal,'timeout',n=>{caps.push(n);return new AbortController().signal;});
+  const f=pinnedReadinessFixture({budget:18000,markers:({call,advance})=>{if(call===1){advance(8000);return 'd'.repeat(40)}return expectedSha},
+    responses:[({body,advance})=>{advance(5001);return Response.json(body)}]});
+  await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.gallery_readiness.observations[0].result,'CURRENT_LATE');assert.equal(e.gallery_readiness.status,'TIMEOUT');return true});
+  assert.deepEqual(caps,[10000,5000,5000]);assert.equal(f.gathers(),1);
+});
+test('zero remaining budget after exact marker never fetches the full path or another resource',async()=>{
+ const f=pinnedReadinessFixture({budget:500,markers:({advance})=>{advance(500);return expectedSha}});
+ await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.marker_readiness.status,'READY');assert.equal(e.gallery_readiness.status,'TIMEOUT');assert.equal(e.gallery_readiness.attempt_count,0);return true});
+ assert.deepEqual(f.trace.map(x=>x.p),['release-build.json']);
+});
+for(const status of [401,403,429,500,502,504,302,201])test(`exact full HTTP${status} is not the specifically admitted 404/503 and fails once`,async()=>{
+ const f=pinnedReadinessFixture({responses:[status,200]});
+ await assert.rejects(checkDelivery(f.options),e=>{const y=e.gallery_readiness;assert.equal(y.status,'FAIL');assert.equal(y.attempt_count,1);assert.equal(y.observations[0].http_status,status);return true});
+ assert.equal(f.gathers(),1);assert.deepEqual(f.sleeps,[]);assert.equal(f.trace.at(-1).p,pinnedFull);
+});
+for(const [label,make]of [
+ ['wrong current source',({body})=>Response.json({...body,gallery_release:{source_commit:'e'.repeat(40)}})],
+ ['missing source',({body})=>Response.json({...body,gallery_release:{}})],
+ ['bad JSON',()=>new Response('{')],
+ ['wrong total',({body})=>Response.json({...body,total:999})],
+ ['wrong ID sequence',({body})=>Response.json({...body,assets:[...body.assets].reverse()})],
+ ['duplicate ID',({body})=>Response.json({...body,assets:body.assets.map(()=>body.assets[0])})],
+ ['body read failure',()=>{const r=Response.json({});r.json=async()=>{throw new TypeError('read failure')};return r;}],
+])test(`full HTTP200 invalid ${label} never repolls or reaches delivery`,async()=>{
+ const f=pinnedReadinessFixture({responses:[make,200]});await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.delivery_error_kind,'INVALID_PINNED_FULL_GALLERY');assert.equal(e.gallery_readiness.observations[0].http_status,200);assert.equal(e.gallery_readiness.status,'FAIL');if(label==='wrong current source')assert.equal(e.delivery_failure_details.source_commit,'e'.repeat(40));return true});
+ assert.deepEqual(f.trace.map(x=>x.p),['release-build.json',pinnedFull]);assert.deepEqual(f.sleeps,[]);
+});
+test('full transport error does not guess an HTTP code and makes no second request',async()=>{
+ const f=pinnedReadinessFixture({responses:[()=>{throw new TypeError('transport unavailable')},200]});
+ await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.gallery_readiness.status,'FAIL');assert(!('http_status'in e.gallery_readiness.observations[0]));return true});assert.equal(f.gathers(),1);
+});
+test('persistent pinned 404 times out with original first 404 retained; no manifest or model GET',async()=>{
+ const f=pinnedReadinessFixture({budget:12000,responses:[404]});await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.gallery_readiness.status,'TIMEOUT');assert.equal(e.gallery_readiness.observations[0].http_status,404);return true});assert.deepEqual(f.sleeps,[5000,5000,2000]);assert.equal(f.gathers(),3);assert.equal(f.time(),12000);assert(!f.trace.some(q=>q.p==='assets/manifest.json'));
+});
+for(const [label,enabled,budget]of [['default API/candidate',false,0],['marker-only opt-in',false,120000],['new option without a marker gate',true,0]])test(`${label}: ordinary order and single permanent full 404 stay unchanged`,async()=>{
+ const f=pinnedReadinessFixture({enabled,budget,responses:[404,200]});await assert.rejects(checkDelivery(f.options),e=>{assert.equal(e.delivery_error_kind,'HTTP_RESPONSE_ERROR');assert(!e.gallery_readiness);return true});
+ assert.deepEqual(f.trace.map(x=>x.p),['release-build.json','assets/manifest.json',pinnedFull]);assert.deepEqual(f.sleeps,[]);
+});
+test('a legacy alias is not a qualifying versioned URL, and no browse or speculative request is made',async()=>{
+ const f=pinnedReadinessFixture({path:'assets/gallery.json'});const r=await checkDelivery(f.options);assert.equal(r.status,'PASS');assert(!r.gallery_readiness);
+ assert.deepEqual(f.trace.slice(0,3).map(x=>x.p),['release-build.json','assets/manifest.json','assets/gallery.json']);assert.equal(f.gathers(),0);
+});
+test('wrong marker path is never requested and cannot trigger new waiting',async()=>{
+ const f=pinnedReadinessFixture({path:'assets/gallery-'+'e'.repeat(40)+'.json'});await assert.rejects(checkDelivery(f.options),/Wrong gallery release path/);
+ assert.equal(f.gathers(),0);assert.deepEqual(f.sleeps,[]);assert.deepEqual(f.trace.map(x=>x.p),['release-build.json']);
+});
+for(const [name,path,body]of [['GLB','assets/new-model.glb','wrong'],['wheel','gallery/new-model-wheel.png','wrong'],['detail','gallery/new-model-detail.png','wrong'],['English','models/new-model/','<h1>wrong</h1>'],['Chinese','zh-CN/models/new-model/','<h1>wrong</h1>']])test(`new full gate recovered; original ${name} corruption is still a real model FAIL`,async()=>{
+ const f=pinnedReadinessFixture({responses:[404,200],fault:{path,body}});const r=await checkDelivery(f.options);
+ assert.equal(r.status,'FAIL');assert.equal(r.passed,1);assert.equal(r.failed,1);assert.equal(r.models.find(a=>a.id==='new-model').status,'FAIL');assert.equal(r.gallery_readiness.status,'READY');assert.equal(f.gathers(),2);
+});
