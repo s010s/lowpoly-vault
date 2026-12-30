@@ -130,7 +130,7 @@ async function waitForExpectedMarker({get, expectedSha, waitMs, sleep, now}) {
       const current = lastSource === expectedSha, inBudget = now() <= deadline;
       observe({http_status: response.status, source_commit: lastSource,
         result: current ? (inBudget ? 'CURRENT' : 'CURRENT_LATE') : 'STALE'});
-      if (current && inBudget) return {marker, readiness: finish('READY')};
+      if (current && inBudget) return {marker, readiness: finish('READY'), deadline};
       if (current) break;
     } catch (error) {
       const status = error.delivery_failure_details?.http_status;
@@ -159,6 +159,65 @@ async function waitForExpectedMarker({get, expectedSha, waitMs, sleep, now}) {
   fail(error, 'TIMEOUT');
 }
 
+// Official opt-in only. This stage shares the marker's original monotonic deadline.
+// Never probe and re-fetch a success: pass the exact decoded response to the original checks.
+async function waitForPinnedGallery({get, path, expectedSha, source, deadline, now, sleep}) {
+  const started = now(), observations = [];
+  const metadata = status => ({status, path, expected_source_commit: expectedSha,
+    remaining_budget_at_start_ms: Math.max(0, Math.floor(deadline - started)),
+    elapsed_ms: Math.max(0, Math.round(now() - started)), attempt_count: observations.length, observations});
+  const stamp = record => observations.push({observed_at: new Date().toISOString(),
+    elapsed_ms: Math.max(0, Math.round(now() - started)), ...record});
+  const fail = (error, status = 'FAIL') => { error.gallery_readiness = metadata(status); throw error; };
+  const maxAttempts = Math.ceil(Math.max(0, deadline - started) / MARKER_POLL_MS) + 1;
+  while (observations.length < maxAttempts) {
+    const left = Math.floor(deadline - now());
+    if (left < 1) break;
+    let response;
+    try {
+      response = await get(path, {retries: 0, timeoutMs: Math.min(60000, left), redirect: 'manual'});
+    } catch (error) {
+      const details = error.delivery_failure_details, status = details?.http_status;
+      const transient = error.delivery_error_kind === 'HTTP_RESPONSE_ERROR' && (status === 404 || status === 503);
+      stamp({result: transient ? 'TRANSIENT' : 'PERMANENT', ...(status == null ? {} : {http_status: status}),
+        error_kind: error.delivery_error_kind || error.name || 'ERROR', ...(details ? {details} : {})});
+      if (!transient) fail(error);
+      const delay = Math.max(MARKER_POLL_MS, parseRetryAfterMs(details.response_headers?.['retry-after']) ?? 0);
+      const remaining = Math.floor(deadline - now());
+      if (remaining <= 0 || observations.length >= maxAttempts) break;
+      await sleep(Math.min(delay, remaining));
+      continue;
+    }
+    let observedSource;
+    try {
+      if (response.status !== 200 || response.redirected) {
+        if (response.body) await response.body.cancel().catch(() => {});
+        throw new Error('Expected HTTP 200 without a redirect');
+      }
+      const gallery = await response.json();
+      const received = gallery?.gallery_release?.source_commit;
+      if (typeof received === 'string' && /^[a-f0-9]{40}$/.test(received)) observedSource = received;
+      assert.equal(received, expectedSha, 'Wrong versioned full gallery source');
+      assert.equal(gallery.total, source.assets.length, 'Wrong versioned full gallery total');
+      assert.deepEqual(gallery.assets.map(row => row.id), source.assets.map(row => row.id), 'Wrong versioned full gallery IDs');
+      if (now() > deadline) { stamp({http_status: 200, result: 'CURRENT_LATE', source_commit: expectedSha}); break; }
+      stamp({http_status: 200, result: 'CURRENT', source_commit: expectedSha});
+      return {gallery, readiness: metadata('READY')};
+    } catch (error) {
+      const details = {path, http_status: response.status, expected_source_commit: expectedSha,
+        ...(observedSource ? {source_commit: observedSource} : {})};
+      stamp({...details, result: 'INVALID', error_kind: error.name || 'ERROR'});
+      error.delivery_error_kind ??= 'INVALID_PINNED_FULL_GALLERY';
+      error.delivery_failure_details ??= details;
+      fail(error);
+    }
+  }
+  const timeout = new Error('Exact versioned full gallery not ready within shared deployment deadline');
+  timeout.delivery_error_kind = 'PINNED_GALLERY_PROPAGATION_TIMEOUT';
+  timeout.delivery_failure_details = {path, expected_source_commit: expectedSha, attempts: observations.length};
+  fail(timeout, 'TIMEOUT');
+}
+
 export async function checkDelivery({
   baseURL,
   expectedSha,
@@ -172,6 +231,7 @@ export async function checkDelivery({
   maxRetryDelayMs = DEFAULT_MAX_RETRY_DELAY_MS,
   sleep = ms => new Promise(done => setTimeout(done, ms)),
   markerWaitMs = 0,
+  waitForVersionedGallery = false,
   markerNow = () => performance.now(),
 }) {
   commit(expectedSha);
@@ -181,7 +241,7 @@ export async function checkDelivery({
   const base = new URL(baseURL);
   assert(['https:', 'http:'].includes(base.protocol) && !base.username && !base.password, 'Invalid site URL');
   if (!base.pathname.endsWith('/')) base.pathname += '/';
-  const get = async (path, {retries = maxRetries, timeoutMs = 60000} = {}) => {
+  const get = async (path, {retries = maxRetries, timeoutMs = 60000, redirect} = {}) => {
     assert(typeof path === 'string' && !path.startsWith('/') && !path.includes('..') && !path.includes('\\'), 'Unsafe delivery path');
     const url = new URL(path, base);
     assert(url.origin === base.origin && url.pathname.startsWith(base.pathname), 'Delivery path escapes site');
@@ -189,7 +249,7 @@ export async function checkDelivery({
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
-        response = await fetcher(url, {signal: AbortSignal.timeout(timeoutMs), cache: 'no-store'});
+        response = await fetcher(url, {signal: AbortSignal.timeout(timeoutMs), cache: 'no-store', ...(redirect ? {redirect} : {})});
       } catch (error) {
         if (attempt < retries && isRetryableFetchError(error)) {
           const delay = retryDelayMs(attempt, null, retryBaseMs, maxRetryDelayMs);
@@ -210,16 +270,30 @@ export async function checkDelivery({
       throw await httpFailure(path, response);
     }
   };
-  const {marker, readiness: markerReadiness} = markerWaitMs
+  const {marker, readiness: markerReadiness, deadline} = markerWaitMs
     ? await waitForExpectedMarker({get, expectedSha, waitMs: markerWaitMs, sleep, now: markerNow})
     : {marker: await (await get('release-build.json')).json()};
   assert.equal(marker.source_commit, expectedSha, 'Deployment not yet current');
+  let galleryReadiness;
   try {
+  const pinnedGallery = releaseCatalogPath('gallery', expectedSha);
+  const checkPaths = () => {
+    assert(!marker.gallery_path || ['assets/gallery.json', pinnedGallery].includes(marker.gallery_path), 'Wrong gallery release path');
+    if (marker.catalog_path) assert.equal(marker.catalog_path, releaseCatalogPath('catalog', marker.gallery_path === pinnedGallery ? expectedSha : ''), 'Wrong detail catalog release path');
+  };
+  let prepared;
+  const officialGate = waitForVersionedGallery && markerReadiness;
+  if (officialGate) {
+    checkPaths();
+    if (marker.gallery_path === pinnedGallery) {
+      // Do not let an unrelated manifest request extend the marker-to-gallery budget.
+      prepared = await waitForPinnedGallery({get, path: pinnedGallery, expectedSha, source, deadline, now: markerNow, sleep});
+      galleryReadiness = prepared.readiness;
+    }
+  }
   const live = await (await get('assets/manifest.json')).json();
-  const pinnedGallery=releaseCatalogPath('gallery',expectedSha);
-  assert(!marker.gallery_path||['assets/gallery.json',pinnedGallery].includes(marker.gallery_path), 'Wrong gallery release path');
-  if(marker.catalog_path) assert.equal(marker.catalog_path,releaseCatalogPath('catalog',marker.gallery_path===pinnedGallery?expectedSha:''),'Wrong detail catalog release path');
-  const gallery = await (await get(marker.gallery_path||'assets/gallery.json')).json();
+  if (!officialGate) checkPaths();
+  const gallery = prepared ? prepared.gallery : await (await get(marker.gallery_path || 'assets/gallery.json')).json();
   const roleIdentity=a=>{const r=resolveGlbRoles(a);return r.split?[a.id,r.raw.path,r.raw.sha256,r.raw.bytes,r.web.path,r.web.sha256,r.web.bytes,...(r.profile?[r.profile]:[])]:[a.id,a.glb,a.sha256.glb];};
   assert.deepEqual(live.assets.map(roleIdentity),source.assets.map(roleIdentity),'Live catalog differs from pinned commit');
   assert.deepEqual(gallery.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),source.assets.filter(a=>resolveGlbRoles(a).split).map(roleIdentity),'Gallery web roles differ from pinned commit');
@@ -241,6 +315,7 @@ export async function checkDelivery({
     scope: 'Actual HTTP GET bytes and localized HTML; no repeated model acceptance or browser/device interaction test.',
     total_catalog_ids: source.assets.length, selected_count: selected.length, models: []};
   if (markerReadiness) report.marker_readiness = markerReadiness;
+  if (galleryReadiness) report.gallery_readiness = galleryReadiness;
   const binary = async (path, expectedHash, expectedBytes) => {
     assert(/^[a-f0-9]{64}$/.test(expectedHash || ''), `Missing SHA: ${path}`);
     assert(Number.isInteger(expectedBytes) && expectedBytes > 0, `Missing size: ${path}`);
@@ -338,6 +413,7 @@ export async function checkDelivery({
   return report;
   } catch (error) {
     if (markerReadiness) error.marker_readiness = markerReadiness;
+    if (galleryReadiness) error.gallery_readiness = galleryReadiness;
     throw error;
   }
 }
@@ -352,12 +428,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       return response.json();
     };
     const [baseline, source, resources] = await Promise.all([pinned(baselineSha, 'assets/manifest.json'), pinned(expectedSha, 'assets/manifest.json'), pinned(expectedSha, 'site/public/gallery/resources.json')]);
-    report = await checkDelivery({baseURL: process.env.SITE_URL, expectedSha, baseline, source, resources, markerWaitMs: OFFICIAL_MARKER_WAIT_MS});
+    report = await checkDelivery({baseURL: process.env.SITE_URL, expectedSha, baseline, source, resources, markerWaitMs: OFFICIAL_MARKER_WAIT_MS, waitForVersionedGallery: true});
     report.baseline_commit = baselineSha;
   } catch (error) {
     report = {status: 'FAIL', error: error.message, error_kind: error.delivery_error_kind || 'DELIVERY_CHECK_ERROR'};
     if (error.delivery_failure_details) report.failure_details = error.delivery_failure_details;
     if (error.marker_readiness) report.marker_readiness = error.marker_readiness;
+    if (error.gallery_readiness) report.gallery_readiness = error.gallery_readiness;
   }
   await mkdir('qa/live-smoke', {recursive: true});
   await writeFile('qa/live-smoke/release-delivery.json', JSON.stringify(report, null, 2) + '\n');
