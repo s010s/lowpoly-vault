@@ -1376,20 +1376,20 @@
         ]
       },
       "glb": "assets/additions/fern-cluster/idle-r004/model.glb",
-      "blend": "assets/additions/fern-cluster/idle-r004/source.blend",
+      "blend": "assets/additions/fern-cluster/idle-r004-source-r001/source.blend",
       "preview": "assets/additions/fern-cluster/idle-r004/preview.webp",
       "revision": "idle-r004",
       "source_revision": "idle-r003",
       "sha256": {
         "glb": "2d3862f846c09ab3aa17581abc2b0f4c934e2d770b1571a8e47c7416aad799da",
-        "blend": "9db1a705031954e7ef8516248204d8775956d99abc78a089ef1765e7d5b7420f",
+        "blend": "5a2aba699b47912826eaf5e7612ac8ec1a69b4849b5a88ff6b7d3e83570a68b5",
         "preview": "40b54af20ad5d8a6aeebe4aa643476a3c6ef7eb3f10518906a42781510f19268"
       },
       "glb_bytes": 1726412,
-      "blend_bytes": 2225401,
+      "blend_bytes": 2225400,
       "file_sizes": {
         "glb": 1726412,
-        "blend": 2225401,
+        "blend": 2225400,
         "preview": 325566
       },
       "triangles": 36144,
@@ -1637,7 +1637,7 @@
         "original_author": "Leon Made This / s010s",
         "original_source_url": "https://github.com/s010s/lowpoly-vault/tree/8873107ad02151336024f97eb2fffa279f973660/experiments/structural-refinement-2026-10-17/recovery",
         "original_glb_sha256": "87c68178aa35dbc98ecb41a5f094962d64e281133dc9db46997e15f005770d9f",
-        "changes": "Reconnected the visual plant base to the ground plane and stabilized a small degenerate detail without changing the existing frond motion.",
+        "changes": "Reconnected the visual plant base to the ground plane and stabilized a small degenerate detail without changing the existing frond motion. The editable source’s delivery checksum now identifies the unchanged R004 GLB; geometry and frond animation are unchanged.",
         "previous_published_glb_sha256": "8dc8d37061531e16ef163d9292e61ddbe72f5223445b03992f0e66daa9120188"
       },
       "sources": [
@@ -3260,12 +3260,12 @@
       },
       "blend": "assets/additions/uprooted-log/phase4-smooth-20261126/source.blend",
       "blender_dimensions_m": [
-        4.4980268478393555,
-        1.8368206024169922,
-        1.44559645652771
+        2.543773651123047,
+        4.5,
+        1.7915325164794922
       ],
       "blender_unit_scale": 1,
-      "blender_version": "4.3.2",
+      "blender_version": "5.2",
       "bounds_glb_m": {
         "min": [
           -1.2718868255615234,
@@ -3286,8 +3286,8 @@
       "category": "wood",
       "collection": "prehistoric",
       "description": {
-        "en": "A low fallen seed-tree trunk with a bent taper, ragged wood break, three snapped branches, an uneven root plate and adhering soil.",
-        "zh": "横向倒伏的种子植物枯木：主干弯曲收细、断口参差、三处折枝，偏心根盘附着土块。"
+        "en": "A fallen trunk tapers toward a jagged break in the wood. Broken branch stubs project from the trunk. At the other end, thick roots curl around a clump of soil.",
+        "zh": "倒伏的树干渐渐收细，一端露出参差的木质断口，干上还留着几处折枝。另一端的粗根弯曲外伸，裹着一团泥土。"
       },
       "dimensions": [
         2.543773651123047,
@@ -3324,7 +3324,7 @@
       "id": "uprooted-log",
       "identifying_features": [
         "horizontal tapered bent trunk",
-        "hierarchical torn seed-tree roots and attached soil plate",
+        "branching exposed roots wrapped around a soil clump",
         "ragged fracture and peeled bark"
       ],
       "license": "CC-BY-4.0",
@@ -3353,7 +3353,7 @@
         }
       ],
       "name": {
-        "en": "Uprooted seed-tree log",
+        "en": "Uprooted log",
         "zh": "连根倒木"
       },
       "origin": "ground-center (or documented mounting point)",
@@ -3362,12 +3362,13 @@
       ],
       "palette_reference": "skills/lowpoly-art-direction/references/first-batch.md",
       "preview": "assets/additions/uprooted-log/phase4-smooth-20261126/preview.png",
-      "provenance": "Original geometry and palette-based materials authored procedurally in Blender. No downloaded models, textures, or reference images are included.",
+      "provenance": "The historical procedural Blender brief records the original palette and design. The Phase 4 production log also records a mesh-inference intermediate for this log; that intermediate is not the final mesh. The current files contain one mesh with a packed base-colour image.",
       "quality_status": "independent_scoped_review_passed",
       "reproducibility": {
         "algorithm_revision": 1,
         "deterministic": true,
-        "random_geometry": false
+        "random_geometry": false,
+        "scope": "The original Blender 4.3.2 generator, its seed, four named palette swatches, export_options and deterministic flags describe the earlier design recipe only. They do not document the exact Phase 4 exporter settings or regenerate the current GLB. Its current material is Material_0 with an embedded PNG, metalness 0 and roughness 0.9."
       },
       "schema_version": 1,
       "scientific_context": {
@@ -3394,21 +3395,26 @@
           "supports": "Referenced boundary against treating lycopsid uprooting as modern seed-tree root-plate behavior",
           "title": "Archer et al. (2016) · Cataclysmic burial of Pennsylvanian Period coal swamps in the Illinois Basin: Hypertidal sedimentation during Gondwanan glacial melt-water pulses",
           "url": "https://repository.si.edu/bitstreams/27b279ae-6030-4d71-93ba-1b0a713e7399/download"
+        },
+        {
+          "supports": "Modern comparison only: field measurements of uprooted Norway spruce relate root-plate dimensions to soil conditions; neither the tree species nor measurements are assigned to this exhibit.",
+          "title": "Krišāns et al. (2020) · Structural Root-Plate Characteristics of Wind-Thrown Norway Spruce in Hemiboreal Forests of Latvia",
+          "url": "https://doi.org/10.3390/f11111143"
         }
       ],
       "style": "original evidence-informed low-poly",
-      "target_runtime": "Three.js 0.180.0; static opaque texture-free GLB",
-      "topology_notes": "Closed solid component meshes with purposeful buried intersections at biological branch junctions. No transparent leaf cards. Flat shading; no random per-face colors.",
+      "target_runtime": "Three.js 0.180.0; static opaque GLB with a UV-mapped embedded PNG base-colour texture.",
+      "topology_notes": "The current smooth-shaded surface is connected after matching identical vertex positions. All 54,810 unique edges have two incident triangles. Gaps between exposed roots are spaces between modelled surfaces, not unsealed mesh boundaries.",
       "triangles": 36540,
       "units": "meters",
       "worlds": [
         "prehistoric"
       ],
       "scientific_scope": {
-        "en": "Stylized educational fallen uprooted tree log diorama study showing flared buttress rootwad, clasped soil/stone clods, fissured bark trunk, and splintered heartwood break; botanical taxon, root density, and file-space dimensions are interpretive art choices.",
-        "zh": "连根倒木风格化自然教学模型，展现外展板根系、裹挟土石根球、裂纹树皮树干与断裂心材截面；树种归属、根系疏密与导出尺寸均为艺术诠释。"
+        "en": "When a tree is uprooted, soil can be lifted with its roots. Field studies of modern Norway spruce show that root-plate dimensions vary with soil conditions. This prehistoric woodland scene uses that comparison; the log does not represent an identified fossil tree, a measured root system or a known cause of fall.",
+        "zh": "树被连根拔起时，根系可以把泥土一起带出。对现代欧洲云杉的实地研究发现，不同土壤上的根盘尺寸有所不同。本件借这一现象表现史前林地中的倒木，不是某株已鉴定化石树或实测根系的复原，也不能据此判断倒伏原因。"
       },
-      "scale_scope": "Measured bounds in authored GLB coordinates; original biological/geological scale is stylized.",
+      "scale_scope": "Dimensions are the bounds of the authored digital log in metres, not measurements of a particular tree, its buried roots or a fossil.",
       "revision": "phase4-smooth-20261126",
       "file_sizes": {
         "glb": 2350420,
@@ -19578,246 +19584,246 @@
         "prehistoric-small-life-round04-20261018",
         "reviewed-release-20261114-04"
       ],
-      "glb": "assets/additions/wave-ripple-surface/phase3-metric-yaw-20261126/model.glb",
-      "blend": "assets/additions/wave-ripple-surface/phase3-metric-yaw-20261126/source.blend",
-      "preview": "assets/additions/wave-ripple-surface/ws1a-repair-20261125-08/preview.png",
+      "glb": "assets/additions/wave-ripple-surface/integrated-r002/model.glb",
+      "blend": "assets/additions/wave-ripple-surface/integrated-r002/source.blend",
+      "preview": "assets/additions/wave-ripple-surface/integrated-r002/preview.webp",
       "sha256": {
-        "glb": "8dc9d9838d2ed03f66e10e1e5640192d4b85d01419e6773a2650c4a2c49bf422",
-        "blend": "555e3760d6433d337524b7cbfe8a5f4e14b156e416f4cdc62aa95b0bbd20f966",
-        "preview": "e191f381b455675aa05ea83ad2680a1124322f733f125ae3ffaec8221539f36d"
+        "glb": "b8689968f54be95c4648187c360c26645791fdc09394fe3fe28a227187c2473e",
+        "blend": "4ba1af4819f11e3ed16602afbbaf32b5e868551e4520c0fa8fb2ca56a396dc06",
+        "preview": "296400d516c826e2a9ec832f6318e96eabf890d1f9dc0a924a73b452eaae7ecc"
       },
       "author": "Leon Made This / s010s",
       "license": "CC-BY-4.0",
       "source_url": "https://github.com/s010s/lowpoly-vault",
-      "revision": "phase3-metric-yaw-20261126",
+      "revision": "integrated-r002",
       "scientific_scope": {
-        "zh": "海边和浅湖底都可能形成浪成波痕。东格陵兰晚三叠世的古湖岩层就保存了这样的痕迹。波浪和水流叠加时，也会改变波痕的形状。这类波痕是沉积构造，不是生物化石。本模型的颜色、尺寸和波形经过艺术处理，不对应实测标本，不能据此判断产地、年代或水深。",
-        "en": "Wave ripples can form in shallow lakes as well as along seashores. Late Triassic lake beds in East Greenland preserve examples. Waves and currents can work together and change a ripple's shape. These features are sedimentary structures rather than fossils of living things. The colours, scale and ripple shapes are artistic choices, not measurements from a real specimen, so they do not identify a locality, age or water depth."
+        "zh": "海边和浅湖底都可能形成浪成波痕。东格陵兰晚三叠世的古湖岩层就保存了这样的痕迹。波浪有时也能造出两侧不对称的波痕；波浪和水流叠加时，形状还会改变。不能只凭一侧较陡，就断定水只往一个方向流。这类波痕是沉积构造，不是生物化石。本模型的颜色、尺寸和波形经过艺术处理，不对应实测标本，不能据此判断产地、年代或水深。",
+        "en": "Wave ripples can form in shallow lakes as well as along seashores. Late Triassic lake beds in East Greenland preserve examples. Waves alone can also make asymmetric ripples, and currents acting together with waves can change their shape. One steeper side is not proof of a one-way current. These features are sedimentary structures rather than fossils of living things. The colours, scale and ripple shapes are artistic choices, not measurements from a real specimen, so they do not identify a locality, age or water depth."
       },
       "description": {
         "zh": "从上往下看，找找一道道凸起的波脊。波浪经过浅水时，贴近水底的水来回摆动，把沙粒推成小脊。浪成波痕的两侧通常比较对称；水主要朝一个方向流，常留下一个缓坡、一个陡坡的流水波痕。沙层变成岩石后，原来的纹路有时还能保留下来。",
         "en": "Look down on the slab to spot the raised ripple crests. As waves pass through shallow water, the water near the bed moves back and forth, piling sand into small ridges. Wave ripples often have similar slopes on either side. A steady, one-way current often leaves ripples with one gentle slope and one steep slope. The pattern can survive when the sand turns to rock."
       },
       "quality_status": "independent_scoped_review_passed",
-      "acceptance_scope": "Batch ws1a-repair-20261125-08: independent QA passed (material gate, gltf-validator, Blender reopen, visual poster verification); Draft PR pending owner merge.",
-      "scale_scope": "Measured bounds in unchanged authored GLB coordinates; original physical units and biological scale are unknown.",
+      "acceptance_scope": "Static geological teaching model. Local shell repairs preserve the ripple crests, troughs, dimensions and surface character. Earlier edition and its visual evidence remain separate from this revision. No field measurements, rock age, or biological animation are implied.",
+      "scale_scope": "Dimensions are bounds of the authored model in metres, not measurements of a specific ripple-marked bed or field specimen.",
       "units": "meters",
       "blender_unit_scale": 1,
       "galleryPosters": {
-        "wheel": "gallery/ws1a-repair-20261125-08/wave-ripple-surface/wheel.png",
-        "detail": "gallery/ws1a-repair-20261125-08/wave-ripple-surface/detail.png"
+        "wheel": "gallery/rock-surface-v1/wave-ripple-surface/r002/wheel.webp",
+        "detail": "gallery/rock-surface-v1/wave-ripple-surface/r002/detail.webp"
       },
       "wheelSpec": {
         "azimuth": 42,
         "elevation": 23.3,
-        "zoom": 1.7796961054208527,
+        "zoom": 1,
         "offset": [
-          -7.000367322314359,
-          74.88698163381852
+          0,
+          0
         ],
         "projectedBounds": {
-          "left": -0.43066262912084546,
-          "right": 0.42082897367119926,
-          "top": 0.3616260569980793,
-          "bottom": -0.5486417101030412
+          "left": -0.7656224350280671,
+          "right": 0.7481404041377419,
+          "top": 0.36162603091743845,
+          "bottom": -0.5486416827533853
         },
-        "aspect": 1.7777777777777777,
+        "aspect": 1,
         "floorCenter": [
-          0.5043752295764465,
-          0.5632468786618875
+          0.5000000000000002,
+          0.5822919331175247
         ],
         "floorPoints": [
           [
-            0.8029632770622626,
-            0.7771770975988657
+            0.798266202787682,
+            0.7024979724188489
           ],
           [
-            0.7715064904549618,
-            0.8121257869747215
+            0.7668433231439626,
+            0.7221354203436859
           ],
           [
-            0.7330473996395713,
-            0.8434404911713385
+            0.7284256869793514,
+            0.7397309549440005
           ],
           [
-            0.6882471500997203,
-            0.8699947730400245
+            0.6836737271342613,
+            0.7546516382948589
           ],
           [
-            0.6381060180377398,
-            0.8907516611869255
+            0.6335866416251137,
+            0.766314802713864
           ],
           [
-            0.5839403013751742,
-            0.9048468440409922
+            0.5794793095539553,
+            0.7742347969831591
           ],
           [
-            0.5273227304089649,
-            0.9116659481958438
+            0.5229227659950326,
+            0.7780664085623074
           ],
           [
-            0.4699899483592587,
-            0.9109036632403198
+            0.4656517822675058,
+            0.7776380854576943
           ],
           [
-            0.41372750745880005,
-            0.9025943822421941
+            0.40944998598515,
+            0.7729691529170938
           ],
           [
-            0.36024794942383886,
-            0.8871087089206365
+            0.35602807294172845,
+            0.7642678508319013
           ],
           [
-            0.31107917498462667,
-            0.8651164851206583
+            0.3069122969656556,
+            0.7519105591081916
           ],
           [
-            0.2674778832735848,
-            0.8375231038864202
+            0.2633580026101938,
+            0.7364060123842735
           ],
           [
-            0.23037722234096497,
-            0.8053900616432483
+            0.2262973320958383,
+            0.7183506588028702
           ],
           [
-            0.20037079595672358,
-            0.769852007221937
+            0.19632324935134032,
+            0.6983820503811449
           ],
           [
-            0.17772886306568764,
-            0.7320410608063169
+            0.17370572200825213,
+            0.67713631830483
           ],
           [
-            0.16243838934045984,
-            0.6930258344838205
+            0.1584317297834586,
+            0.6552139089604152
           ],
           [
-            0.15425704194272227,
-            0.6537686388030118
+            0.15025920104087293,
+            0.6331555385699794
           ],
           [
-            0.15277187833318656,
-            0.6151008718470917
+            0.14877563834199686,
+            0.6114283644670656
           ],
           [
-            0.15745552450601802,
-            0.5777141626167459
+            0.15345423612689524,
+            0.5904210086195776
           ],
           [
-            0.16771517756986742,
-            0.5421636064051354
+            0.16370283047615042,
+            0.5704453755667447
           ],
           [
-            0.1829321339189489,
-            0.5088791865325254
+            0.1789033846750615,
+            0.5517430702198761
           ],
           [
-            0.20249137596081407,
-            0.4781818858138166
+            0.1984415440501901,
+            0.534494450794399
           ],
           [
-            0.22580194943980042,
-            0.45030172036340915
+            0.22172699132822,
+            0.5188287618910721
           ],
           [
-            0.25230949864948715,
-            0.42539572736449416
+            0.24820596833670683,
+            0.5048342417100691
           ],
           [
-            0.28150254058528806,
-            0.4035646557717818
+            0.2773675433936815,
+            0.4925675004515159
           ],
           [
-            0.3129140021931728,
-            0.38486767624777996
+            0.3087451468992439,
+            0.4820617857358435
           ],
           [
-            0.34611934284546847,
-            0.36933483159556335
+            0.3419146958350008,
+            0.47333397842336533
           ],
           [
-            0.38073232649161853,
-            0.35697720970897984
+            0.3764903704718703,
+            0.466390308730771
           ],
           [
-            0.41639925043794823,
-            0.3477949677990378
+            0.41211884937049925,
+            0.4612308649932651
           ],
           [
-            0.45279221045996065,
-            0.34178340045482064
+            0.44847258175295523,
+            0.4578530032696752
           ],
           [
-            0.48960179779503205,
-            0.33893725154076804
+            0.4852424923672045,
+            0.4562537701703016
           ],
           [
-            0.5265294853622565,
-            0.3392534413951044
+            0.5221303759137285,
+            0.4564314352524896
           ],
           [
-            0.5632798664147288,
-            0.3427323307680863
+            0.5588411440636474,
+            0.45838620121954693
           ],
           [
-            0.5995528555253864,
-            0.3493775812820421
+            0.5950750348510043,
+            0.4621201255141216
           ],
           [
-            0.635035946818455,
-            0.35919460570289785
+            0.6305198792489464,
+            0.467636249535561
           ],
           [
-            0.6693966468833097,
-            0.37218753533659654
+            0.6648435422400252,
+            0.47493689463911315
           ],
           [
-            0.7022752610349074,
-            0.388354571915002
+            0.6976867168521874,
+            0.4840210503899718
           ],
           [
-            0.7332783142862558,
-            0.4076815446923837
+            0.7286563522226374,
+            0.49488075433647727
           ],
           [
-            0.7619730357312678,
-            0.4301334707995343
+            0.7573201439258267,
+            0.5074963498263856
           ],
           [
-            0.7878835282714274,
-            0.45564393378442297
+            0.7832027078286186,
+            0.521830517875918
           ],
           [
-            0.8104894803816678,
-            0.4841021733426684
+            0.8057842932446098,
+            0.5378210229708102
           ],
           [
-            0.8292285372442565,
-            0.5153379462173178
+            0.8245031515120491,
+            0.5553722065014453
           ],
           [
-            0.8435037005784025,
-            0.5491045056128667
+            0.8387629278471019,
+            0.5743454230029935
           ],
           [
-            0.8526973078249971,
-            0.5850604831123746
+            0.8479466254604485,
+            0.5945488597189381
           ],
           [
-            0.856193155232773,
-            0.6227520567978478
+            0.8514387047971272,
+            0.6157275169803758
           ],
           [
-            0.8534080437980548,
-            0.661597530708704
+            0.8486565954732652,
+            0.6375545435009266
           ],
           [
-            0.843833289172669,
-            0.700877251029198
+            0.8390921614410474,
+            0.6596255703459328
           ],
           [
-            0.8270854126969427,
-            0.7397324727763992
+            0.8223623373827087,
+            0.6814580741314064
           ]
         ]
       },
@@ -19826,33 +19832,40 @@
         "source_url": "https://github.com/s010s/lowpoly-vault",
         "original_author": "Leon Made This / s010s",
         "original_source_url": "https://github.com/s010s/lowpoly-vault",
-        "original_glb_sha256": "7dad5d812309283857c172c95f17670e49a5fd22f1b3084043322863de9e8703",
-        "changes": "Phase 3 Track A shard 2 (242 models): lossless real-world metric scale (units=meters, +Y up, minY=0), canonical front-left yaw baking, renderer.js yaw SHA-pin pruning, Blender 5.2 METRIC source.blend rebuild."
+        "original_glb_sha256": "8dc9d9838d2ed03f66e10e1e5640192d4b85d01419e6773a2650c4a2c49bf422",
+        "changes": "Six small unintended openings into the hollow teaching model were sealed, with separate outer and inner surfaces. Two touching lining vertices were inset without moving the outer crest. The original sediment texture is preserved, including its natural colour variations; local infill uses colours sampled around each rim. The original surface dimensions and the static behaviour are unchanged."
       },
       "previous_catalog_version": {
-        "glb": "assets/additions/wave-ripple-surface/ws1a-repair-20261125-08/model.glb",
-        "sha256": "7dad5d812309283857c172c95f17670e49a5fd22f1b3084043322863de9e8703"
+        "revision": "phase3-metric-yaw-20261126",
+        "glb": "assets/additions/wave-ripple-surface/phase3-metric-yaw-20261126/model.glb",
+        "blend": "assets/additions/wave-ripple-surface/phase3-metric-yaw-20261126/source.blend",
+        "preview": "assets/additions/wave-ripple-surface/ws1a-repair-20261125-08/preview.png",
+        "sha256": {
+          "glb": "8dc9d9838d2ed03f66e10e1e5640192d4b85d01419e6773a2650c4a2c49bf422",
+          "blend": "555e3760d6433d337524b7cbfe8a5f4e14b156e416f4cdc62aa95b0bbd20f966",
+          "preview": "e191f381b455675aa05ea83ad2680a1124322f733f125ae3ffaec8221539f36d"
+        }
       },
       "file_sizes": {
-        "glb": 1745688,
-        "blend": 2138717,
-        "preview": 1260754
+        "glb": 1583616,
+        "blend": 2136322,
+        "preview": 132040
       },
-      "glb_bytes": 1745688,
-      "triangles": 33000,
+      "glb_bytes": 1583616,
+      "triangles": 33042,
       "dimensions": [
         0.8500000238418579,
         0.26536157727241516,
         0.8446639776229858
       ],
-      "blend_bytes": 2138717,
+      "blend_bytes": 2136322,
       "axes": {
         "glb_up": "+Y"
       },
       "bounds_glb_m": {
         "min": [
           -0.42500001192092896,
-          0.0,
+          0,
           -0.4223319888114929
         ],
         "max": [
@@ -19881,7 +19894,7 @@
         },
         {
           "title": "Mau, Bjerrum & Clemmensen (2022) | Late Triassic paleowinds from lacustrine wave ripple marks in the Fleming Fjord Group, central East Greenland",
-          "url": "https://researchprofiles.ku.dk/da/publications/late-triassic-paleowinds-from-lacustrine-wave-ripple-marks-in-the/"
+          "url": "https://doi.org/10.1016/j.palaeo.2021.110776"
         },
         {
           "title": "U.S. National Park Service: What Is a Fossil? (sedimentary ripples are not fossils)",
