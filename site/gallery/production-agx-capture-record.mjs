@@ -1,4 +1,4 @@
-/** Two real, independently reviewed private 1536 canonical and ordinary native captures for the scoped full-gallery CI source rebind. Existing imagery and model roles unchanged. */
+/** Two actual, independently verified 1536 canonical and ordinary native captures after the Camarasaurus foot-contact support registration. Both protected exhibits retain their existing imagery and model assets. */
 export default {
   "version": 1,
   "profile": "agx-detail-pilot-v1",
@@ -1087,8 +1087,8 @@ export default {
       },
       {
         "path": "site/gallery/model-support.js",
-        "bytes": 2329,
-        "sha256": "daa6bb5e83217b57fb75ea9bbaf22e0a78cc8d01ca4f31ea18c72dd7a19800db"
+        "bytes": 3177,
+        "sha256": "9246ad1acfb7f963307e01f08d901c97e96d7cfaab152155f6eb79e2e37dd02f"
       },
       {
         "path": "site/gallery/pilot-owner-production-core.test.mjs",
@@ -2296,41 +2296,39 @@ export default {
         "sha256": "3eb4268ea14c3aeded44a628eedd5b5f4fa876a6c17803da4e92655059996cf5"
       }
     ],
-    "key": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5"
+    "key": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df"
   },
-  "source_closure_key": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
+  "source_closure_key": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
   "actualCaptureRebind": {
-    "kind": "two-ci-source-leaves-new-458-two-genuine-private-paired-canonical-and-native-frames",
-    "actualCaptureFullClosureKey": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-    "releaseSourceClosureKey": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-    "productionExecutionClosureKey": "391df834ca54c4381741309bb40072f50f14575ee7d837a64ac667451d7122ff",
+    "kind": "single-support-profile-source-new-458-two-genuine-private-paired-canonical-and-native-frames",
+    "actualCaptureFullClosureKey": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+    "releaseSourceClosureKey": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+    "productionExecutionClosureKey": "f3f4a53c5f7aaa6d13016409d32382c96318087c4e534ffc540ac8a05a5b5886",
     "excludedTestOnly": [
       "site/ci-simple-build-test.mjs"
     ],
     "exactSourceLeafDiff": [],
     "actualSourceInputs": 458,
     "executionInputs": 457,
-    "actualPrivateCaptureParent": "4b2bfe77adcd46bfed68acab03cb2e05d9aa8b29",
-    "actualPrivateCaptureTree": "17c8bcbf438551e501d14f5a59ccdd500afab470",
-    "actualPrivateCandidateCodeSource": "5aacb2c7338e639b26dcf8a00eddfaceb1d02ecc",
-    "actualPrivateCandidateCodeTree": "81bed15a422d2820ba2083ce62601bd322d6e620",
+    "actualPrivateCaptureParent": "c12dd9f071a3485804d63856d805586972c8fcf0",
+    "actualPrivateCaptureTree": "e8da3e6311354a07de55b8db15f393725d345d11",
+    "actualPrivateCandidateCodeSource": "8a6d71375101861182baebe55b984f95d2103d1c",
+    "actualPrivateCandidateCodeTree": "13c35857f8235abb3bf50f405f96f74576f72f2c",
     "actualPrivateDraftToken": true,
-    "ordinaryCurrentBase": "7700163658295c5a82e91a5a1a9a8fc8b5ce80d0",
-    "ordinaryCurrentBaseTree": "da724f7cc6cbcd1d8beaa9ee2238a863c810b104",
-    "actualCurrentManifestSixUnrelatedChanges": 6,
+    "ordinaryCurrentBase": "c12dd9f071a3485804d63856d805586972c8fcf0",
+    "ordinaryCurrentBaseTree": "e8da3e6311354a07de55b8db15f393725d345d11",
+    "actualCandidateFourOtherModelRowsChanged": 4,
     "completeManifestSelectedPilotRowsExact": true,
-    "completeCurrentResourceIndexExact": true,
-    "actualRebindReceiptSha": "6028d90a810ca8040cd4a2e9069b24bba5d2e453db0486a71ed436ad1fd25207",
-    "ordinaryCurrentDeliveryAndGReceiptSha": "a5cd8d2c05c17672f6ca7aee068602b8a36b42642b424cda6e742316cff6f71c",
-    "ordinaryCurrentGSha": "113947c75d106b5dfb6f3a51a8f350426616b0ae2515317af87a8aac017b399e",
-    "ordinaryCurrentOwnerTerminalReceiptSha": "01563069f696a128a31c6e76ee36cfc3d938230f80c1d5c55af33519c52c8084",
-    "actualCurrentBrowserReceiptSha": "09d7b46e8c94592b3e303359d103f5bea8ddddcbc60970662e4ecda93db48182",
-    "actualAuthorReceiptSha": "41bad77afa5939a3b16d210637409762ae096a330badc4c2039f6a9b5bde8c8b",
-    "independentCompositeReceiptSha": "7847956cf54b6efc01add52c49d90a3126f6140e8e67819fa37d9f6bdba30318",
-    "actualPendingBuiltRegistrySha": "c6a6cb4f6bca0c7d6346948c6fc3b16ae93aa4accd9173354771354f5f1f35f4",
-    "priorHistoricalRegistrySha": "af19453b7f03949ceee24a983777b49c3abceccc3741d0f609027808d38f7343",
-    "priorHistoricalSourceClosureKey": "fee9f03ade7ff5c18ce81074f1cc6aab91eb75952533a8fb1b5558684a13a0ed",
-    "actualNewCodeScope": "Official-only current versioned full-gallery lookup shares the marker deadline. No model, media, catalog text or user-interface changes.",
+    "completeCurrentSelectedPilotResourceEntriesExact": true,
+    "actualRebindReceiptSha": "18f5aa7f640eefc1ab0ca4a25f038bf31fe17fc7fd4b2a7aff2306446e31a764",
+    "ordinaryCurrentGSha": "31fc73ec68b0b0395d82d1743215c4bab10670355faafd6cca7da2f58d3bb6f3",
+    "actualCurrentBrowserReceiptSha": "015d507c9e5f3645ce78b1df63840e3b1500fb86a125e405fc8bd120f1a6ced2",
+    "actualAuthorReceiptSha": "4f83f04cf0ff32fe2bb6143ca7da0203c96a81ae36969f97f103e9b4d92fcab2",
+    "independentCompositeReceiptSha": "16ca390cfe5cfc0774d25cac1366a778c38c452ecbc259290d15da4aee8dffcc",
+    "actualPendingBuiltRegistrySha": "0bec8b8c35c421b4a41802d1758cf671ccf1bb766bdf10decc5de796d06c0578",
+    "priorHistoricalRegistrySha": "59a5c4232c8cd441c5030b77fc8f3c2a28a74f41046491fd44e9efe734fe8757",
+    "priorHistoricalSourceClosureKey": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
+    "actualNewCodeScope": "Register Camarasaurus foot contacts on its matching model bytes. Neither protected reference exhibit or its imagery changes.",
     "actualDiagnosticScope": "TWO_PRIVATE_HEALTHY_VIEWPORTS_ONLY",
     "actualPublicWebGL": "HOLD_NOT_TESTED_FOR_THIS_REBIND",
     "firstCompositor": "HOLD",
@@ -2596,11 +2594,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-        "actualCaptureFullClosureKey": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-        "actualProductionExecutionClosureKey": "391df834ca54c4381741309bb40072f50f14575ee7d837a64ac667451d7122ff",
+        "source_closure_key": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+        "actualCaptureFullClosureKey": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+        "actualProductionExecutionClosureKey": "f3f4a53c5f7aaa6d13016409d32382c96318087c4e534ffc540ac8a05a5b5886",
         "actualCurrentClosure": true,
-        "closureRebindKind": "two-ci-source-leaves-new-458-two-genuine-private-paired-canonical-and-native-frames",
+        "closureRebindKind": "single-support-profile-source-new-458-two-genuine-private-paired-canonical-and-native-frames",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2609,19 +2607,19 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "09d7b46e8c94592b3e303359d103f5bea8ddddcbc60970662e4ecda93db48182",
-        "authorActualReceiptSha": "742610afd0ab1d2c68cbabaf96bae21ba9a1444ed89987f07c0bdbd77e5639fe",
-        "independentVisualReceiptSha": "7847956cf54b6efc01add52c49d90a3126f6140e8e67819fa37d9f6bdba30318",
+        "receiptSha": "015d507c9e5f3645ce78b1df63840e3b1500fb86a125e405fc8bd120f1a6ced2",
+        "authorActualReceiptSha": "637f43a9446b5ec16613b6c5cdc0f44a5574fe1259de32cb82745a92f6d8b2c5",
+        "independentVisualReceiptSha": "16ca390cfe5cfc0774d25cac1366a778c38c452ecbc259290d15da4aee8dffcc",
         "actualCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
         "actualCanonicalBytes": 735948,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "e2ae68184d056ce19a353fde280d8f257f6ab6a0f1af52df1306958fb896fd5e",
         "actualNativeStageSha256": "358364bfe0126449680e368fb3ef295bb876414540a67f426c95bcce04f17b69",
         "actualRestoredNativeBytesExact": true,
-        "actualPendingWitnessKey": "cb3c6a83cf11e43066d4be9f42e095d12abe431ee3fb5aad44545d8a152043ea",
-        "priorCaptureKey": "9cdad1e8ec7a42a2523ab30a4471ffcd94555b925c2b23fb0df628d8f37d479f",
-        "priorActualCaptureReceiptSha": "d06123681cb5fb7c64d20f315763bb491e1e840337dd3be5bce5b15353cc7e66",
-        "priorActualIndependentReceiptSha": "19003b37ceddcefb88aadf157ec3fc8449c23e812744c2c0c1f144965faf65a0",
+        "actualPendingWitnessKey": "4e8d0d38f0b9f67e1b089d607210d30cda4e3ac363728616163aef7e27adb6a0",
+        "priorCaptureKey": "53df6ad7f2541e3720fd2233bbb84967f434e6ee97418a30cfae67fd64e11cd8",
+        "priorActualCaptureReceiptSha": "09d7b46e8c94592b3e303359d103f5bea8ddddcbc60970662e4ecda93db48182",
+        "priorActualIndependentReceiptSha": "7847956cf54b6efc01add52c49d90a3126f6140e8e67819fa37d9f6bdba30318",
         "previousCanonicalSha": "95241e8c9c91469076732381392d9f0ec8161d19981d3cd541c3ce1439106a95",
         "receiptScope": "Single new private loopback paired t0 native and canonical, 1536 square fully decoded RGBA exact. Same camera light placement and source; no new motion or public capture.",
         "diagnosticHealthy": "OBSERVED_NULL_SCOPED_PASS",
@@ -2634,7 +2632,7 @@ export default {
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "53df6ad7f2541e3720fd2233bbb84967f434e6ee97418a30cfae67fd64e11cd8"
+      "key": "85f8dd5b2069d54b4134abff501764c9b57d58701d70a1863f92eda93a593fc2"
     },
     "crevasse-splay": {
       "id": "crevasse-splay",
@@ -2892,11 +2890,11 @@ export default {
         "height": 1536
       },
       "capture": {
-        "source_closure_key": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-        "actualCaptureFullClosureKey": "7c34698c184cbdb7feb0a24641a14f27f5844674ff371329b45c2c54460dc6f5",
-        "actualProductionExecutionClosureKey": "391df834ca54c4381741309bb40072f50f14575ee7d837a64ac667451d7122ff",
+        "source_closure_key": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+        "actualCaptureFullClosureKey": "6de023f39df410ce42811a0c6b323fe442c534adfd45c435d8b68fede41475df",
+        "actualProductionExecutionClosureKey": "f3f4a53c5f7aaa6d13016409d32382c96318087c4e534ffc540ac8a05a5b5886",
         "actualCurrentClosure": true,
-        "closureRebindKind": "two-ci-source-leaves-new-458-two-genuine-private-paired-canonical-and-native-frames",
+        "closureRebindKind": "single-support-profile-source-new-458-two-genuine-private-paired-canonical-and-native-frames",
         "excludedTestOnly": [
           "site/ci-simple-build-test.mjs"
         ],
@@ -2905,19 +2903,19 @@ export default {
         "exposure": 1.1,
         "actualTechnical": true,
         "actualObjective": true,
-        "receiptSha": "09d7b46e8c94592b3e303359d103f5bea8ddddcbc60970662e4ecda93db48182",
-        "authorActualReceiptSha": "dace9e47610d841a3440266a33f0e6f519ca2fafe87568076a424b12ab40836d",
-        "independentVisualReceiptSha": "7847956cf54b6efc01add52c49d90a3126f6140e8e67819fa37d9f6bdba30318",
+        "receiptSha": "015d507c9e5f3645ce78b1df63840e3b1500fb86a125e405fc8bd120f1a6ced2",
+        "authorActualReceiptSha": "7e0b4d46aa8859fcf8b033a1d3d4cf2f85c33dee440657544a17f92017ac56bf",
+        "independentVisualReceiptSha": "16ca390cfe5cfc0774d25cac1366a778c38c452ecbc259290d15da4aee8dffcc",
         "actualCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
         "actualCanonicalBytes": 845466,
         "actualCanonicalRGBAExactToExistingWebP": true,
         "actualCanonicalDecodedRGBASha256": "8207b9f58854151cc2e8bec6d41351b30c4f6ffa0bcd4d8627bf7d075c06c540",
         "actualNativeStageSha256": "9a5d31cdf44292b9f3f8cc1cf75361bc5ce2a52119e40cc6c5a74c161e36f449",
         "actualRestoredNativeBytesExact": true,
-        "actualPendingWitnessKey": "fdef86b2f7bc5fe6c6c5402a0cd31c0118bf00a8ee284291f70dd050bde8b106",
-        "priorCaptureKey": "2a63eb7f8aa012cbdf550bcd6530407196d37f4e0ac6e783242575983b005ee6",
-        "priorActualCaptureReceiptSha": "d06123681cb5fb7c64d20f315763bb491e1e840337dd3be5bce5b15353cc7e66",
-        "priorActualIndependentReceiptSha": "19003b37ceddcefb88aadf157ec3fc8449c23e812744c2c0c1f144965faf65a0",
+        "actualPendingWitnessKey": "e0c0e4b788179b272e8581d6aa98bac63f7c82f7dbc99a73e3518dabb392c369",
+        "priorCaptureKey": "67610a429968a4787619f7d10c1feeee263740a4af29388d579623124c62af05",
+        "priorActualCaptureReceiptSha": "09d7b46e8c94592b3e303359d103f5bea8ddddcbc60970662e4ecda93db48182",
+        "priorActualIndependentReceiptSha": "7847956cf54b6efc01add52c49d90a3126f6140e8e67819fa37d9f6bdba30318",
         "previousCanonicalSha": "83ecb55841fc55a2325d4266fb9bca689af5497b682eac1b0586a067550419af",
         "receiptScope": "Single new private loopback paired t0 native and canonical, 1536 square fully decoded RGBA exact. Same camera light placement and source; no new motion or public capture.",
         "diagnosticHealthy": "OBSERVED_NULL_SCOPED_PASS",
@@ -2930,8 +2928,8 @@ export default {
         "publicWebGL": "HOLD",
         "pairedLateVisual": "SCOPED_PASS"
       },
-      "key": "67610a429968a4787619f7d10c1feeee263740a4af29388d579623124c62af05"
+      "key": "f6b28638526104c6830b9e1d270b9eadb3a124a342b29455e0d68f7ff4a8791e"
     }
   },
-  "registry_sha256": "59a5c4232c8cd441c5030b77fc8f3c2a28a74f41046491fd44e9efe734fe8757"
+  "registry_sha256": "cf6fd76d99c8e5bd86cc042e58a4ab098152f73fd71610a7b50735517a709f55"
 };
