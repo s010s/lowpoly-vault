@@ -36,8 +36,21 @@ export const MEASURED_FOOT_CONTACTS=Object.freeze({
   })
  })
 });
+// Additional reviewed revision only. The original registration and public API remain intact.
+const REVIEWED_FOOT_CONTACT_REVISIONS=Object.freeze({
+ camarasaurus:Object.freeze({
+  '9f00fdabaaef6c98be0a5a5a2aef31d741492fac82ebf0f284702bbad5d5c8f9':Object.freeze({sha256:'9f00fdabaaef6c98be0a5a5a2aef31d741492fac82ebf0f284702bbad5d5c8f9',min:Object.freeze([-1.6180503368377686,0,-7.5]),max:Object.freeze([1.6180503368377686,5.202435493469238,7.5]),groups:Object.freeze({
+    'x-z-':Object.freeze({"minY":0.018935613334178925,"count":23}),
+    'x-z+':Object.freeze({"minY":0,"count":18}),
+    'x+z-':Object.freeze({"minY":0.005206093192100525,"count":20}),
+    'x+z+':Object.freeze({"minY":0,"count":30})
+   })})
+ })
+});
 export function measuredFootContactRule(asset,entry){
- const rule=MEASURED_FOOT_CONTACTS[asset?.id];
+ const original=MEASURED_FOOT_CONTACTS[asset?.id];
+ const raw=asset?.sha256?.glb;
+ const rule=raw===original?.sha256?original:REVIEWED_FOOT_CONTACT_REVISIONS[asset?.id]?.[raw];
  if(!rule||asset?.sha256?.glb!==rule.sha256||entry?.sha256!==rule.sha256)return null;
  const min=entry.box.min.toArray(),max=entry.box.max.toArray();
  if(min.some((v,i)=>Math.abs(v-rule.min[i])>1e-7)||max.some((v,i)=>Math.abs(v-rule.max[i])>1e-7))return null;
